@@ -105,9 +105,108 @@ address, into the last 24 bits.
 Shifting a `u128` by 128 or more is a bug, and debug builds stop the program when it happens. In
 C++ the same mistake is undefined behaviour.
 
-### Sources
+### Check yourself, stage 1
+
+1. Why does an undamaged message leave remainder 0?
+2. What kind of damage does the CRC miss?
+3. Why are there 88 division steps and not 112?
+
+<details><summary>Answers</summary>
+
+1. The parity is the remainder of "data then zeros". Sending it in place of the zeros XORs that
+   remainder with itself, which gives 0.
+2. Any error pattern that is a multiple of the generator, because its own remainder is 0.
+3. One step per data bit. After those, only the 24-bit remainder is left.
+
+</details>
+
+### Sources, stage 1
 
 - Junzi Sun, *The 1090 Megahertz Riddle*: [frame layout](https://mode-s.org/1090mhz/content/ads-b/1-basics.html)
   and [error control](https://mode-s.org/1090mhz/content/ads-b/8-error-control.html). The field
   table, the generator and both test messages were checked against these pages on 2026-12-23.
 - The book cites ICAO Doc 9871 and RTCA DO-260B. I have not checked those documents directly.
+
+## Stage 2: what the message says
+
+The 56-bit ME field starts with a 5-bit type code (TC). It picks the layout of the other 51 bits.
+
+| TC | Contents | Decoded here |
+|---|---|---|
+| 1-4 | callsign | yes |
+| 9-18 | position with barometric altitude | altitude, only in the 25 ft code |
+| 19 | velocity | ground speed or airspeed, and vertical rate |
+| 20-22 | position with satellite height | height in metres |
+| others | ground position, status and so on | no |
+
+### Callsign
+
+Eight characters of 6 bits. A-Z are 1-26, 0-9 are 48-57, space is 32. From the first message:
+
+    001011 001100 001101 110001 110000 110010 110011 100000
+      11     12     13     49     48     50     51     32
+       K      L      M      1      0      2      3    space
+
+The digits and space are plain ASCII. The letters are ASCII with the top bits removed ('K' is 75,
+and 75 - 64 = 11).
+
+### Altitude
+
+Message `8D40621D58C382D690C8AC2863A7` has the 12-bit altitude field `110000111000`.
+
+    1100001 1 1000    the 8th bit is Q. Q = 1 means steps of 25 ft
+    1100001   1000    take Q out and close the gap: 11000011000 = 1560
+    25 x 1560 - 1000 = 38000 ft
+
+The -1000 lets the code reach slightly below sea level. If Q is 0 the altitude uses an older code
+called Gillham. The program says so and does not guess.
+
+### Velocity
+
+Message `8D485020994409940838175B284F` sends two arrows, one along east-west and one along
+north-south:
+
+    east-west     sign 1 (west),  value 9     ->  9 - 1 = 8 kt west
+    north-south   sign 1 (south), value 160   ->  160 - 1 = 159 kt south
+    speed = sqrt(8^2 + 159^2) = 159.20 kt
+    track = 180 + atan(8 / 159) = 182.88 degrees, just west of due south
+
+Why the -1? Zero is reserved for "not available", so every real value is sent one higher. The book
+prints -9 and -160 inside its formulas here, but its answers (159.20 and 182.88) match -8 and -159.
+
+Compass angles start at north and go clockwise. The maths function atan2(y, x) starts at the x axis
+and goes the other way. Swapping the arguments, atan2(east, north), fixes both.
+
+The vertical rate is the same idea in steps of 64 ft/min: 14 means (14 - 1) x 64 = 832, and the
+sign bit says down.
+
+### New Rust ideas
+
+| Rust | C++ | Where |
+|---|---|---|
+| `Option<i32>`: Some or None | `std::optional<int>` | "not available" values |
+| `.map(...)` on an Option | `if (x) x = f(*x);` | `velocity` |
+| `code @ 1..=26` | a range check that also names the value | `character` |
+| `Vec<Row>` | `std::vector<Row>` | `explain` |
+
+### Check yourself, stage 2
+
+1. A velocity field holds 0. Is the aircraft standing still?
+2. An altitude field is `000000010000`. What altitude is it?
+3. Why is one flipped bit in ME dangerous without a CRC?
+
+<details><summary>Answers</summary>
+
+1. No. 0 means "not available". Standing still is sent as 1.
+2. Q is 1 and the other bits are 0, so 25 x 0 - 1000 = -1000 ft.
+3. Almost every bit pattern decodes to something believable, such as a wrong letter or altitude, so
+   nothing else would reveal the mistake.
+
+</details>
+
+### Sources, stage 2
+
+The same book, chapters [2](https://mode-s.org/1090mhz/content/ads-b/2-identification.html),
+[3](https://mode-s.org/1090mhz/content/ads-b/3-airborne-position.html) and
+[5](https://mode-s.org/1090mhz/content/ads-b/5-airborne-velocity.html). All five example messages
+and their answers come from there.

@@ -24,5 +24,7 @@ Rust reference model.
 
 ## Status
 Stage 1 done (2026-12-23): fields and CRC in Rust (`model/`), interactive page (`ui/`),
-notes in `docs/notes.md`. Waiting for Hitesh's review and the 3 check questions.
-Next: stage 2.
+notes in `docs/notes.md`.
+Stage 2 done (2026-12-23): callsign, 25 ft altitude, satellite height, velocity. Not decoded:
+Gillham altitude, positions (CPR), ground position and status messages.
+Next: stage 3.

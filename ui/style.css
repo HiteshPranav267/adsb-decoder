@@ -85,6 +85,14 @@ button:disabled { color: #6b776f; border-color: #aab5ae; cursor: default; backgr
 #verdict-note { margin: 4px 0 0; }
 #verdict.pass { background: #cfeccf; } #verdict.fail { background: #f6c9c4; }
 
+/* Message contents */
+#headline { font-size: 1.3rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 5px 12px 5px 0; border-bottom: 1px solid #c4cdc7; }
+th { font-weight: normal; color: var(--soft); }
+td:first-child, td:nth-child(3) { font-family: var(--mono); }
+td:nth-child(3) { overflow-wrap: anywhere; }
+
 @media (max-width: 600px) {
   header, main, footer { padding-left: 10px; padding-right: 10px; }
   section { border-left-width: 6px; padding: 14px 10px; }

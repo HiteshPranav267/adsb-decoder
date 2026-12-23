@@ -34,6 +34,12 @@ const fieldClass = bit =>
 const fieldName = bit =>
   mode === "real" ? FIELD_TEXT[model.ui_field_of_bit(bit)].short : bit <= model.ui_steps() ? "data" : "parity";
 
+// Rust prepares a string and returns its length. Copy the bytes out of its memory.
+function textFrom(prepare) {
+  const length = prepare();
+  return new TextDecoder().decode(new Uint8Array(model.memory.buffer, model.ui_text_address(), length));
+}
+
 // ---------- building the page for a new message ----------
 
 function build() {
@@ -62,6 +68,7 @@ function build() {
   $("about-bit").textContent = "";
   $("entry").hidden = $("strip").hidden = mode !== "real";
   $("tiny-intro").hidden = mode === "real";
+  $("contents").hidden = mode !== "real";
   goTo(0);
 }
 
@@ -91,6 +98,7 @@ function draw() {
   drawBits();
   drawDivision();
   drawVerdict();
+  drawContents();
 }
 
 function drawStrip() {
@@ -169,6 +177,22 @@ function drawVerdict() {
     value !== 0 ? "Something is left over, so at least one bit is wrong. The receiver throws the message away." :
     flips ? `${flips} bits are wrong, yet the remainder is still zero. The damage is itself a multiple of the generator, so the CRC cannot see it.` :
     "Nothing is left over, so the message is accepted.";
+}
+
+function drawContents() {
+  if (mode !== "real") return;
+  $("headline").textContent = textFrom(model.ui_headline);
+  $("distrust").hidden = model.ui_partial_remainder(model.ui_steps()) === 0;
+  $("working").replaceChildren(...textFrom(model.ui_explain).trim().split("\n").map(line => {
+    const [start, len, name, meaning] = line.split("\t");
+    const first = Number(start), last = first + Number(len) - 1;
+    let sent = "";
+    for (let bit = first; bit <= last; bit++) sent += model.ui_bit(bit);
+    const row = cell("tr");
+    row.append(cell("td", first === last ? first : `${first}-${last}`), cell("td", name));
+    row.append(cell("td", `${sent}${len > 1 && len <= 12 ? " = " + parseInt(sent, 2) : ""}`), cell("td", meaning));
+    return row;
+  }));
 }
 
 // ---------- controls ----------

@@ -1,6 +1,6 @@
 //! Command line version: cargo run --bin decode -- 8D4840D6202CC371C32CE0576098
 
-use adsb::{crc::ADSB, message};
+use adsb::{crc::ADSB, message, payload};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -28,5 +28,17 @@ fn main() -> ExitCode {
 
     let remainder = ADSB.remainder(msg);
     println!("CRC remainder {remainder:06X}: {}", if remainder == 0 { "pass" } else { "FAIL" });
+    if remainder == 0 && message::is_adsb(msg) {
+        println!("\n{}", payload::headline(msg));
+        for row in payload::explain(msg) {
+            println!("  bits {:>2}-{:<3} {:<20} {:>5}  {}", row.start, row.start + row.len - 1,
+                row.name, raw_text(msg, &row), row.meaning);
+        }
+    }
     if remainder == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// The raw number, unless the field is too wide to mean anything as one.
+fn raw_text(msg: u128, row: &payload::Row) -> String {
+    if row.len > 12 { "-".into() } else { payload::bits(msg, row.start, row.len).to_string() }
 }

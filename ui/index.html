@@ -32,8 +32,11 @@
       </div>
       <p id="error" role="alert"></p>
       <p class="samples">Known-good messages:
-        <button type="button" class="link" data-hex="8D4840D6202CC371C32CE0576098">aircraft 4840D6</button>
-        <button type="button" class="link" data-hex="8D406B902015A678D4D220AA4BDA">aircraft 406B90</button>
+        <button type="button" class="link" data-hex="8D4840D6202CC371C32CE0576098">callsign</button>
+        <button type="button" class="link" data-hex="8D406B902015A678D4D220AA4BDA">another callsign</button>
+        <button type="button" class="link" data-hex="8D40621D58C382D690C8AC2863A7">altitude</button>
+        <button type="button" class="link" data-hex="8D485020994409940838175B284F">ground speed</button>
+        <button type="button" class="link" data-hex="8DA05F219B06B6AF189400CBC33F">airspeed</button>
       </p>
     </form>
     <p id="tiny-intro" hidden>Four data bits, <b>1001</b>, followed by three parity bits,
@@ -86,10 +89,21 @@
     <div id="verdict" role="status"><strong id="verdict-word"></strong>
       <span id="verdict-value"></span><p id="verdict-note"></p></div>
   </section>
+
+  <section id="contents" aria-labelledby="h-contents">
+    <h2 id="h-contents">What the message says</h2>
+    <p id="headline"></p>
+    <p id="distrust" hidden>The CRC fails for these bits, so a receiver would not use any of this.
+    Flip a bit in the message part and see how easily a wrong value looks believable.</p>
+    <table>
+      <thead><tr><th scope="col">Bits</th><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Meaning</th></tr></thead>
+      <tbody id="working"></tbody>
+    </table>
+  </section>
 </main>
 
 <footer>
-  <p>Format, generator and both messages come from Junzi Sun,
+  <p>Formats, generator and example messages come from Junzi Sun,
   <a href="https://mode-s.org/1090mhz/">The 1090 Megahertz Riddle</a>. For learning only, not for navigation.</p>
 </footer>
 <script src="model.js"></script>

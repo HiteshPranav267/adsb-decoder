@@ -1,4 +1,4 @@
-//! ADS-B reference model, stage 1: split a message into fields and check its CRC.
+//! ADS-B reference model: fields, CRC and the contents of a message.
 //!
 //! A whole message is 112 bits, so it fits in one `u128` (a built-in 128-bit
 //! unsigned integer, which standard C++ does not have). The first bit on the air is
@@ -6,4 +6,5 @@
 
 pub mod crc;
 pub mod message;
+pub mod payload;
 pub mod wasm;

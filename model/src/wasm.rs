@@ -4,6 +4,7 @@
 
 use crate::crc::{ADSB, Crc, TINY};
 use crate::message::{self, FIELDS, ParseError};
+use crate::payload;
 use std::sync::Mutex;
 
 struct State {
@@ -11,12 +12,41 @@ struct State {
     crc: Crc,      // which CRC is on screen: the tiny one or the real one
     loaded: u128,  // the bits as first loaded
     current: u128, // the bits after any flips
+    text: String,  // the last text prepared for the page
 }
 
 /// Rust does not allow a plain global that anyone can change. A Mutex owns the data
 /// and only hands it out through lock(), so it cannot be touched by accident.
 static STATE: Mutex<State> =
-    Mutex::new(State { typed: String::new(), crc: TINY, loaded: 0, current: 0 });
+    Mutex::new(State { typed: String::new(), crc: TINY, loaded: 0, current: 0, text: String::new() });
+
+/// Text cannot cross the boundary directly. Rust keeps the string, and the page reads
+/// its bytes out of WebAssembly memory using this address and the returned length.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_text_address() -> *const u8 {
+    STATE.lock().unwrap().text.as_ptr()
+}
+
+/// Prepare the summary line. Returns its length in bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_headline() -> usize {
+    let mut state = STATE.lock().unwrap();
+    state.text = payload::headline(state.current);
+    state.text.len()
+}
+
+/// Prepare the working, one line per field with tabs between the columns.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_explain() -> usize {
+    let mut state = STATE.lock().unwrap();
+    let mut text = String::new();
+    for row in payload::explain(state.current) {
+        let first = format!("{}\t{}\t{}", row.start, row.len, row.name);
+        text += &format!("{first}\t{}\n", row.meaning);
+    }
+    state.text = text;
+    state.text.len()
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_type_clear() {
