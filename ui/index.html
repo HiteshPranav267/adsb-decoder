@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADS-B message check</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Did this aircraft message arrive intact?</h1>
+  <p>Aircraft broadcast their position and identity in 112-bit ADS-B messages. The last
+  24 bits are a CRC. Divide the whole message by a fixed 25-bit pattern, and an undamaged
+  message leaves nothing behind.</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-message">
+    <h2 id="h-message">Message</h2>
+    <fieldset class="modes">
+      <legend class="sr">What to divide</legend>
+      <label><input type="radio" name="mode" value="tiny"> 7-bit warm-up</label>
+      <label><input type="radio" name="mode" value="real" checked> Real 112-bit message</label>
+    </fieldset>
+
+    <form id="entry" novalidate>
+      <label for="hex">28 hex digits</label>
+      <div class="entry-row">
+        <input id="hex" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"
+               aria-describedby="error" value="8D4840D6202CC371C32CE0576098">
+        <button type="submit">Load</button>
+      </div>
+      <p id="error" role="alert"></p>
+      <p class="samples">Known-good messages:
+        <button type="button" class="link" data-hex="8D4840D6202CC371C32CE0576098">aircraft 4840D6</button>
+        <button type="button" class="link" data-hex="8D406B902015A678D4D220AA4BDA">aircraft 406B90</button>
+      </p>
+    </form>
+    <p id="tiny-intro" hidden>Four data bits, <b>1001</b>, followed by three parity bits,
+    <b>110</b>. The generator is <b>1011</b>. The method is the same as the real one, small
+    enough to do on paper.</p>
+
+    <dl id="strip" aria-label="Fields of the message"></dl>
+    <p id="not-adsb" hidden>The downlink format is not 17 or 18, so this is not an ADS-B message.
+    Other formats can mix extra data into the parity, so a non-zero remainder may be normal.</p>
+  </section>
+
+  <section aria-labelledby="h-bits">
+    <h2 id="h-bits">Bits</h2>
+    <p class="hint">Click a bit to flip it, as radio noise would. On a keyboard, use the arrow
+    keys to move and Space to flip.</p>
+    <div id="bits" role="group" aria-label="Message bits"></div>
+    <p id="about-bit" class="hint"></p>
+    <div class="buttons">
+      <button type="button" id="undo">Undo all flips</button>
+      <button type="button" id="sneaky">Damage it in a way the CRC misses</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-division">
+    <h2 id="h-division">Long division</h2>
+    <div class="buttons">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="back">Step back</button>
+      <button type="button" id="next">Step</button>
+      <button type="button" id="start">To start</button>
+      <button type="button" id="end">To end</button>
+      <label>Speed <select id="speed">
+        <option value="900">slow</option><option value="250" selected>medium</option><option value="60">fast</option>
+      </select></label>
+    </div>
+    <label class="slider"><span id="step-label"></span>
+      <input id="step" type="range" min="0" value="0"></label>
+    <p id="explain"></p>
+
+    <div id="tape" tabindex="0" role="group" aria-label="Division working, scrolls sideways">
+      <div class="row" id="row-position"></div>
+      <div class="row" id="row-before"></div>
+      <div class="row" id="row-generator"></div>
+      <div class="row" id="row-after"></div>
+    </div>
+    <p class="key"><span><b class="k-lead">1</b> leading bit</span>
+      <span><b class="k-changed">1</b> changed by the XOR</span>
+      <span><b class="k-rem">1</b> remainder so far</span></p>
+
+    <div id="verdict" role="status"><strong id="verdict-word"></strong>
+      <span id="verdict-value"></span><p id="verdict-note"></p></div>
+  </section>
+</main>
+
+<footer>
+  <p>Format, generator and both messages come from Junzi Sun,
+  <a href="https://mode-s.org/1090mhz/">The 1090 Megahertz Riddle</a>. For learning only, not for navigation.</p>
+</footer>
+<script src="model.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
