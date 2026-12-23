@@ -1,0 +1,5 @@
+seed,seconds,false_preambles,false_messages,crc_passes
+7000,15,42,41,0
+7001,15,33,33,0
+7002,15,41,41,0
+7003,15,28,28,0

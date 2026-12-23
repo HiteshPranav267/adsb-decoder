@@ -1,6 +1,7 @@
 //! Compiles the model to WebAssembly and writes it to ui/model.js as base64 text.
 //! Base64 is used because browsers refuse to load a separate .wasm file when a page
 //! is opened by double-clicking it (file://).
+//! The recorded results of stage 6 go into the same file, for the chart.
 //! Run from the model/ folder: cargo run --bin build_ui
 
 use std::{fs, process::Command};
@@ -35,7 +36,10 @@ fn main() {
     let name = env!("CARGO_PKG_NAME").replace('-', "_");
     let wasm = fs::read(format!("target/wasm32-unknown-unknown/release/{name}.wasm"))
         .expect("wasm file not found, run this from the model/ folder");
-    fs::write("../ui/model.js", format!("const MODEL_WASM = \"{}\";\n", base64(&wasm)))
+    let results = fs::read_to_string("../results/detection.csv").expect("run the sweep first");
+    // {:?} prints a string with quotes and \n escapes, which JavaScript reads the same way.
+    let script = format!("const MODEL_WASM = \"{}\";\nconst DETECTION_CSV = {results:?};\n", base64(&wasm));
+    fs::write("../ui/model.js", script)
         .expect("could not write ui/model.js");
     println!("wrote ui/model.js ({} bytes of wasm)", wasm.len());
 }

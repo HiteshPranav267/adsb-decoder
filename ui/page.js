@@ -22,6 +22,8 @@ let timer = null;     // set while playing
 let focusBit = 1;     // the one bit reachable with Tab
 let bitButtons = [];
 let rows = {};        // tape cells, by row
+let seed = 1;         // which noise to use next
+let livePoints = [];  // results of trials run in the page
 
 const cell = (tag, text = "", cls = "") => {
   const node = document.createElement(tag);
@@ -68,7 +70,8 @@ function build() {
   $("about-bit").textContent = "";
   $("entry").hidden = $("strip").hidden = mode !== "real";
   $("tiny-intro").hidden = mode === "real";
-  $("contents").hidden = mode !== "real";
+  $("contents").hidden = $("radio").hidden = mode !== "real";
+  clearRadio();
   goTo(0);
 }
 
@@ -179,6 +182,116 @@ function drawVerdict() {
     "Nothing is left over, so the message is accepted.";
 }
 
+// ---------- radio ----------
+
+function clearRadio() {
+  $("radio-result").textContent = "";
+  $("wave-box").hidden = $("wave-key").hidden = true;
+}
+
+function send() {
+  const received = Boolean(model.ui_transmit(Number($("snr").value), seed));
+  pause();
+  goTo(0);
+  let wrong = 0;
+  for (let bit = 1; bit <= 112; bit++) wrong += model.ui_was_flipped(bit);
+  const sentAt = model.ui_true_start().toFixed(2), foundAt = model.ui_locked_at();
+  const offTime = Math.abs(foundAt - model.ui_true_start()) > 2;
+  $("radio-result").textContent =
+    !received ? "No message received: the preamble was lost in the noise. The bits below are still the ones that were sent." :
+    offTime ? `The receiver was fooled. It started at sample ${foundAt}, but the message began at ${sentAt}. ${wrong} of 112 bits are wrong.` :
+    `Preamble found at sample ${foundAt} (really ${sentAt}). ` + (wrong === 0
+      ? "All 112 bits are right." : `${wrong} of 112 bits ${wrong === 1 ? "is" : "are"} wrong, marked below. Does the CRC notice?`);
+  drawWave();
+}
+
+function drawWave() {
+  $("wave-box").hidden = $("wave-key").hidden = false;
+  const samples = new Uint8Array(model.memory.buffer, model.ui_samples_address(), model.ui_samples_length());
+  const tallest = Math.max(...samples); // always fill the box, so noise shrinks as the signal grows
+  const wide = 3, high = 128, found = model.ui_locked_at();
+  const canvas = $("wave"), draw = canvas.getContext("2d");
+  canvas.width = samples.length * wide;
+  canvas.height = high + 26;
+  draw.fillStyle = "#fff";
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.font = "14px Consolas, monospace";
+  draw.textAlign = "center";
+  const preamble = [0, 2, 7, 9]; // chips with a pulse, only used for colouring
+  samples.forEach((value, i) => {
+    const chip = Math.floor((i - found) / 4), bit = Math.floor((chip - 16) / 2) + 1;
+    let colour = "#c4cdc7";
+    if (found >= 0 && preamble.includes(chip)) colour = "#0b57a4";
+    if (found >= 0 && bit >= 1 && bit <= 112 && chip % 2 === 1 - model.ui_bit(bit)) colour = "#45544c";
+    const height = Math.max(1, value * high / tallest);
+    draw.fillStyle = colour;
+    draw.fillRect(i * wide, high - height, wide - 1, height);
+  });
+  for (let bit = 1; found >= 0 && bit <= 112; bit++) {
+    const left = (found + 64 + (bit - 1) * 8) * wide;
+    if (model.ui_was_flipped(bit)) {
+      draw.fillStyle = "#b3261e";
+      draw.fillRect(left, high + 3, 8 * wide - 1, 20);
+    }
+    draw.fillStyle = model.ui_was_flipped(bit) ? "#fff" : "#15211c";
+    draw.fillText(model.ui_bit(bit), left + 4 * wide, high + 18);
+  }
+  canvas.setAttribute("aria-label", "Signal strength over 144 microseconds. " + $("radio-result").textContent);
+  $("wave-box").scrollLeft = Math.max(0, (found >= 0 ? found : model.ui_true_start()) * wide - 30);
+}
+
+// ---------- many trials ----------
+
+const recorded = () => DETECTION_CSV.trim().split("\n").slice(1).map(line => {
+  const [snr, , trials, found, received] = line.split(",").map(Number);
+  return { snr, trials, found, received };
+});
+
+function runTrials(snr) {
+  model.ui_run_trials(snr, 100, seed++);
+  const point = { snr, trials: 100, found: model.ui_trials_found(), received: model.ui_trials_received() };
+  livePoints.push(point);
+  drawChart();
+  return point;
+}
+
+function drawChart() {
+  const data = recorded(), last = data.at(-1).snr;
+  const x = snr => 50 + snr * 640 / last, y = rate => 310 - 280 * rate;
+  let svg = `<svg viewBox="0 0 720 370" role="img" aria-label="Share of messages found and received against signal-to-noise ratio">`;
+  for (let i = 0; i <= 5; i++) {
+    svg += `<path d="M50 ${y(i / 5)}H690" stroke="#c4cdc7"/><text x="42" y="${y(i / 5) + 5}" text-anchor="end">${i * 20}%</text>`;
+  }
+  for (const { snr } of data) if (snr % 2 === 0) svg += `<text x="${x(snr)}" y="332" text-anchor="middle">${snr}</text>`;
+  svg += `<text x="370" y="360" text-anchor="middle">Signal-to-noise ratio (dB)</text>`;
+  for (const [key, colour, label, at, anchor] of [
+    ["found", "#0b57a4", "preamble found", [3.4, 0.6], "end"],
+    ["received", "#b3261e", "whole message received", [7, 0.45], "start"]]) {
+    svg += `<path fill="none" stroke="${colour}" stroke-width="2" d="M${data.map(p => `${x(p.snr)} ${y(p[key] / p.trials)}`).join("L")}"/>`;
+    svg += `<text x="${x(at[0])}" y="${y(at[1])}" fill="${colour}" text-anchor="${anchor}">${label}</text>`;
+    for (const p of livePoints) svg += `<circle cx="${x(p.snr)}" cy="${y(p[key] / p.trials)}" r="5" fill="none" stroke="${colour}" stroke-width="2"/>`;
+  }
+  $("chart-box").innerHTML = svg + "</svg>";
+}
+
+function connectTrials() {
+  $("recorded-trials").textContent = recorded()[0].trials.toLocaleString("en");
+  for (const { snr } of recorded()) $("odds-snr").append(new Option(snr + " dB", snr, snr === 6, snr === 6));
+  $("run-one").addEventListener("click", () => {
+    const { snr, found, received } = runTrials(Number($("odds-snr").value));
+    $("odds-result").textContent = `At ${snr} dB: ${found} of 100 preambles found, ${received} of 100 messages received. Your runs are the open circles.`;
+  });
+  $("run-all").addEventListener("click", () => {
+    recorded().forEach(({ snr }) => runTrials(snr));
+    $("odds-result").textContent = "Done. Your runs are the open circles.";
+  });
+  $("run-noise").addEventListener("click", () => {
+    const count = model.ui_false_preambles(1, seed++);
+    $("odds-result").textContent = `With nobody transmitting, the receiver thought it saw ${count} preamble${count === 1 ? "" : "s"} in 1 second (8 million samples).`;
+  });
+  drawChart();
+}
+
 function drawContents() {
   if (mode !== "real") return;
   $("headline").textContent = textFrom(model.ui_headline);
@@ -250,6 +363,12 @@ function connect() {
     $("about-bit").textContent = "Flipped the bits where the generator has a 1. Now run the division.";
     draw();
   });
+
+  const showSnr = () => $("snr-label").textContent = `Signal-to-noise ratio: ${$("snr").value} dB`;
+  $("snr").addEventListener("input", () => { showSnr(); send(); }); // same noise, stronger or weaker signal
+  $("send").addEventListener("click", () => { seed++; send(); });
+  showSnr();
+  connectTrials();
 
   $("play").addEventListener("click", () => timer ? pause() : play());
   $("speed").addEventListener("change", () => { if (timer) { pause(); play(); } });

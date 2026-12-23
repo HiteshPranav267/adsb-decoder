@@ -48,6 +48,26 @@
     Other formats can mix extra data into the parity, so a non-zero remainder may be normal.</p>
   </section>
 
+  <section id="radio" aria-labelledby="h-radio">
+    <h2 id="h-radio">Radio</h2>
+    <p>Send the message through noise and see what the receiver makes of it. Each bit is one
+    microsecond: a pulse in the first half means 1, a pulse in the second half means 0.</p>
+    <label class="slider"><span id="snr-label"></span>
+      <input id="snr" type="range" min="0" max="20" step="1" value="7"></label>
+    <div class="buttons">
+      <button type="button" id="send" class="main">Send it</button>
+      <span class="hint">New noise every time.</span>
+    </div>
+    <p id="radio-result" role="status"></p>
+    <div id="wave-box" tabindex="0" role="group" aria-label="Received signal, scrolls sideways" hidden>
+      <canvas id="wave" role="img"></canvas>
+    </div>
+    <p class="key" id="wave-key" hidden><span><b class="k-pulse"></b> preamble pulses</span>
+      <span><b class="k-half"></b> half that decided the bit</span>
+      <span><b class="k-other"></b> everything else</span>
+      <span><b class="k-wrong">1</b> wrong bit</span></p>
+  </section>
+
   <section aria-labelledby="h-bits">
     <h2 id="h-bits">Bits</h2>
     <p class="hint">Click a bit to flip it, as radio noise would. On a keyboard, use the arrow
@@ -99,6 +119,20 @@
       <thead><tr><th scope="col">Bits</th><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Meaning</th></tr></thead>
       <tbody id="working"></tbody>
     </table>
+  </section>
+
+  <section aria-labelledby="h-odds">
+    <h2 id="h-odds">How weak can the signal be?</h2>
+    <p>The lines are recorded results, <span id="recorded-trials"></span> random messages for each
+    point. Run your own trials and see whether they land on the lines.</p>
+    <div class="buttons">
+      <label>Signal <select id="odds-snr"></select></label>
+      <button type="button" id="run-one">Run 100 messages</button>
+      <button type="button" id="run-all">Run 100 at every level</button>
+      <button type="button" id="run-noise">Listen to 1 second of empty noise</button>
+    </div>
+    <p id="odds-result" role="status"></p>
+    <div id="chart-box" tabindex="0" role="group" aria-label="Chart, may scroll sideways"></div>
   </section>
 </main>
 

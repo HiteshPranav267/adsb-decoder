@@ -28,7 +28,8 @@ button:disabled { color: #6b776f; border-color: #aab5ae; cursor: default; backgr
 :focus-visible { outline: 3px solid #0b57a4; outline-offset: 2px; }
 .link { border: 0; background: none; padding: 0 4px; min-height: 28px; text-decoration: underline; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#play { min-width: 76px; background: var(--ink); color: #fff; }
+#play { min-width: 76px; }
+#play, .main { background: var(--ink); color: #fff; }
 
 .modes { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .entry-row { display: flex; gap: 8px; max-width: 540px; }
@@ -84,6 +85,16 @@ button:disabled { color: #6b776f; border-color: #aab5ae; cursor: default; backgr
 #verdict-value { font: 1.15rem var(--mono); }
 #verdict-note { margin: 4px 0 0; }
 #verdict.pass { background: #cfeccf; } #verdict.fail { background: #f6c9c4; }
+
+/* Radio */
+#wave-box, #chart-box { overflow-x: auto; }
+#wave-box { border: 1px solid var(--rule); background: #fff; }
+#wave { display: block; }
+#radio-result { margin-top: 10px; min-height: 3em; }
+#odds-result { margin-top: 10px; min-height: 1.5em; }
+.k-pulse { background: #0b57a4; } .k-half { background: var(--soft); } .k-other { background: #c4cdc7; }
+.k-wrong { background: #b3261e; color: #fff; }
+#chart-box svg { display: block; width: 100%; min-width: 600px; max-width: 860px; font: 14px Bahnschrift, "Segoe UI", sans-serif; }
 
 /* Message contents */
 #headline { font-size: 1.3rem; }

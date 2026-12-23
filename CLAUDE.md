@@ -27,4 +27,6 @@ Stage 1 done (2026-12-23): fields and CRC in Rust (`model/`), interactive page (
 notes in `docs/notes.md`.
 Stage 2 done (2026-12-23): callsign, 25 ft altitude, satellite height, velocity. Not decoded:
 Gillham altitude, positions (CPR), ground position and status messages.
-Next: stage 3.
+Stage 3 done (2026-12-23): noisy 8 MS/s signal, preamble detector and bit recovery in Rust, and a
+playable radio on the page. Hitesh to confirm: detector ratio 2 (trade-off table in the notes).
+Next: stage 4.

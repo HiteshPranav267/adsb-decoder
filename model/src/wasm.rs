@@ -5,6 +5,9 @@
 use crate::crc::{ADSB, Crc, TINY};
 use crate::message::{self, FIELDS, ParseError};
 use crate::payload;
+use crate::experiment::{self, Counts, TRIAL_SAMPLES};
+use crate::receiver::{Event, Receiver};
+use crate::signal::{self, PREAMBLE_SAMPLES, Rng, SAMPLE_RATE};
 use std::sync::Mutex;
 
 struct State {
@@ -13,12 +16,20 @@ struct State {
     loaded: u128,  // the bits as first loaded
     current: u128, // the bits after any flips
     text: String,  // the last text prepared for the page
+    samples: Vec<u8>, // the last radio signal
+    start: f64,       // where its message really begins
+    locked_at: i32,   // where the receiver thinks it begins, or -1
+    counts: Counts,   // the last batch of trials
 }
 
 /// Rust does not allow a plain global that anyone can change. A Mutex owns the data
 /// and only hands it out through lock(), so it cannot be touched by accident.
 static STATE: Mutex<State> =
-    Mutex::new(State { typed: String::new(), crc: TINY, loaded: 0, current: 0, text: String::new() });
+    Mutex::new(State {
+        typed: String::new(), crc: TINY, loaded: 0, current: 0, text: String::new(),
+        samples: Vec::new(), start: 0.0, locked_at: -1,
+        counts: Counts { trials: 0, preamble_found: 0, received: 0, wrong_accepted: 0 },
+    });
 
 /// Text cannot cross the boundary directly. Rust keeps the string, and the page reads
 /// its bytes out of WebAssembly memory using this address and the returned length.
@@ -162,4 +173,73 @@ pub extern "C" fn ui_generator_bit(step: u32, position: u32) -> u32 {
 pub extern "C" fn ui_partial_remainder(steps: u32) -> u32 {
     let state = STATE.lock().unwrap();
     state.crc.partial_remainder(state.current, steps)
+}
+
+// ---------- the radio ----------
+
+/// Send the loaded message through noise and receive it. If 112 bits come out, they
+/// replace the bits on screen. Returns whether that happened.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_transmit(snr_db: f64, seed: u32) -> bool {
+    let mut state = STATE.lock().unwrap();
+    let mut rng = Rng(seed as u64);
+    state.start = 32.0 + 128.0 * rng.uniform();
+    state.samples = signal::transmit(state.loaded, state.start, TRIAL_SAMPLES, snr_db, &mut rng);
+    state.current = state.loaded;
+    state.locked_at = -1;
+
+    let mut candidate = -1;
+    for event in Receiver::new().push_all(&state.samples) {
+        match event {
+            Event::Preamble { at, .. } => candidate = at as i32 + 1 - PREAMBLE_SAMPLES as i32,
+            Event::Message { msg, .. } => {
+                state.current = msg;
+                state.locked_at = candidate;
+            }
+        }
+    }
+    state.locked_at >= 0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_samples_address() -> *const u8 {
+    STATE.lock().unwrap().samples.as_ptr()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_samples_length() -> usize {
+    STATE.lock().unwrap().samples.len()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_true_start() -> f64 {
+    STATE.lock().unwrap().start
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_locked_at() -> i32 {
+    STATE.lock().unwrap().locked_at
+}
+
+// ---------- many trials ----------
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_run_trials(snr_db: f64, trials: u32, seed: u32) {
+    STATE.lock().unwrap().counts = experiment::run(snr_db, trials, seed as u64);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_trials_found() -> u32 {
+    STATE.lock().unwrap().counts.preamble_found
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_trials_received() -> u32 {
+    STATE.lock().unwrap().counts.received
+}
+
+/// How many preambles the receiver imagines in this much empty noise.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_false_preambles(seconds: u32, seed: u32) -> u32 {
+    experiment::run_noise(seconds as u64 * SAMPLE_RATE as u64, seed as u64).0
 }

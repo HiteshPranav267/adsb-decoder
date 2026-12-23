@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#15211c">
+<rect width="760" height="420" fill="#fbfcf7"/>
+<path d="M70 350H710" stroke="#c4cdc7"/><text x="60" y="355" text-anchor="end">0%</text>
+<path d="M70 290H710" stroke="#c4cdc7"/><text x="60" y="295" text-anchor="end">20%</text>
+<path d="M70 230H710" stroke="#c4cdc7"/><text x="60" y="235" text-anchor="end">40%</text>
+<path d="M70 170H710" stroke="#c4cdc7"/><text x="60" y="175" text-anchor="end">60%</text>
+<path d="M70 110H710" stroke="#c4cdc7"/><text x="60" y="115" text-anchor="end">80%</text>
+<path d="M70 50H710" stroke="#c4cdc7"/><text x="60" y="55" text-anchor="end">100%</text>
+<text x="70" y="372" text-anchor="middle">0</text>
+<text x="150" y="372" text-anchor="middle">2</text>
+<text x="230" y="372" text-anchor="middle">4</text>
+<text x="310" y="372" text-anchor="middle">6</text>
+<text x="390" y="372" text-anchor="middle">8</text>
+<text x="470" y="372" text-anchor="middle">10</text>
+<text x="550" y="372" text-anchor="middle">12</text>
+<text x="630" y="372" text-anchor="middle">14</text>
+<text x="710" y="372" text-anchor="middle">16</text>
+<text x="390" y="402" text-anchor="middle">Signal-to-noise ratio while a pulse is on, in 8 MHz (dB)</text>
+<text x="70" y="28">Messages found and received, 10000 random messages per point, 95% intervals</text>
+<path d="M70.0 348.8V348.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="70.0" cy="348.4" r="3" fill="#0b57a4"/>
+<path d="M110.0 346.0V344.6" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="110.0" cy="345.4" r="3" fill="#0b57a4"/>
+<path d="M150.0 336.8V334.3" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="150.0" cy="335.6" r="3" fill="#0b57a4"/>
+<path d="M190.0 313.8V309.8" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="190.0" cy="311.8" r="3" fill="#0b57a4"/>
+<path d="M230.0 260.0V254.6" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="230.0" cy="257.3" r="3" fill="#0b57a4"/>
+<path d="M270.0 182.7V176.9" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="270.0" cy="179.8" r="3" fill="#0b57a4"/>
+<path d="M310.0 106.7V102.1" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="310.0" cy="104.4" r="3" fill="#0b57a4"/>
+<path d="M350.0 63.0V60.7" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="350.0" cy="61.8" r="3" fill="#0b57a4"/>
+<path d="M390.0 52.5V51.6" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="390.0" cy="52.0" r="3" fill="#0b57a4"/>
+<path d="M430.0 50.7V50.3" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="430.0" cy="50.4" r="3" fill="#0b57a4"/>
+<path d="M470.0 50.3V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="470.0" cy="50.1" r="3" fill="#0b57a4"/>
+<path d="M510.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="510.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M550.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="550.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M590.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="590.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M630.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="630.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M670.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="670.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M710.0 50.1V50.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="710.0" cy="50.0" r="3" fill="#0b57a4"/>
+<path d="M70.0 348.4L110.0 345.4L150.0 335.6L190.0 311.8L230.0 257.3L270.0 179.8L310.0 104.4L350.0 61.8L390.0 52.0L430.0 50.4L470.0 50.1L510.0 50.0L550.0 50.0L590.0 50.0L630.0 50.0L670.0 50.0L710.0 50.0" fill="none" stroke="#0b57a4" stroke-width="2"/><text x="214.0" y="170.0" fill="#0b57a4" text-anchor="end">preamble found</text>
+<path d="M70.0 350.0V349.9" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="70.0" cy="350.0" r="3" fill="#b3261e"/>
+<path d="M110.0 350.0V349.9" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="110.0" cy="350.0" r="3" fill="#b3261e"/>
+<path d="M150.0 350.0V349.9" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="150.0" cy="350.0" r="3" fill="#b3261e"/>
+<path d="M190.0 350.0V349.7" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="190.0" cy="349.9" r="3" fill="#b3261e"/>
+<path d="M230.0 343.5V341.7" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="230.0" cy="342.7" r="3" fill="#b3261e"/>
+<path d="M270.0 297.0V292.5" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="270.0" cy="294.8" r="3" fill="#b3261e"/>
+<path d="M310.0 192.3V186.5" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="310.0" cy="189.4" r="3" fill="#b3261e"/>
+<path d="M350.0 99.3V95.1" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="350.0" cy="97.2" r="3" fill="#b3261e"/>
+<path d="M390.0 61.3V59.1" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="390.0" cy="60.1" r="3" fill="#b3261e"/>
+<path d="M430.0 51.8V51.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="430.0" cy="51.4" r="3" fill="#b3261e"/>
+<path d="M470.0 50.5V50.1" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="470.0" cy="50.2" r="3" fill="#b3261e"/>
+<path d="M510.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="510.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M550.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="550.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M590.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="590.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M630.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="630.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M670.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="670.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M710.0 50.1V50.0" stroke="#b3261e" stroke-width="5" opacity="0.4"/><circle cx="710.0" cy="50.0" r="3" fill="#b3261e"/>
+<path d="M70.0 350.0L110.0 350.0L150.0 350.0L190.0 349.9L230.0 342.7L270.0 294.8L310.0 189.4L350.0 97.2L390.0 60.1L430.0 51.4L470.0 50.2L510.0 50.0L550.0 50.0L590.0 50.0L630.0 50.0L670.0 50.0L710.0 50.0" fill="none" stroke="#b3261e" stroke-width="2"/><text x="346.0" y="200.0" fill="#b3261e" text-anchor="start">whole message received, CRC passed</text>
+</svg>

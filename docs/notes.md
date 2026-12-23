@@ -210,3 +210,133 @@ The same book, chapters [2](https://mode-s.org/1090mhz/content/ads-b/2-identific
 [3](https://mode-s.org/1090mhz/content/ads-b/3-airborne-position.html) and
 [5](https://mode-s.org/1090mhz/content/ads-b/5-airborne-velocity.html). All five example messages
 and their answers come from there.
+
+## Stage 3: through the noise and back
+
+### The signal
+
+Each bit lasts 1 microsecond and always contains one pulse, 0.5 microseconds long. A pulse in the
+first half means 1, in the second half means 0. This is pulse position modulation (PPM). A
+"chip" here means one half-bit slot.
+
+    bits     1    0    1    1
+    chips   10   01   10   10
+
+In front come 8 microseconds of preamble, 16 chips: `1010000101000000`. Its pulses start at 0, 1.0,
+3.5 and 4.5 microseconds. No PPM data can look exactly like it, because it has gaps longer than
+data ever has.
+
+We take 8 million samples a second: 4 per chip, 8 per bit, 960 for a whole message. A message can
+start between two samples. Then the sample at each pulse edge is only partly covered, for example
+0.75 of the full height.
+
+### The noise model and what SNR means here
+
+Noise is random in two directions, I and Q, each a bell curve with standard deviation sigma. The
+receiver sees only the magnitude, sqrt((A + I)^2 + Q^2), rounded to 8 bits (0-255). A is the pulse
+height, and 0 in a gap.
+
+    SNR = pulse power / noise power = A^2 / (2 sigma^2)       in dB: 10 log10 of that
+
+This is measured while a pulse is on, and counts all the noise in the 8 MHz we sample. Other sources
+may use the average power or a different bandwidth, and then the same signal gets a different
+number. Energy per bit over noise density, Eb/N0, is 6 dB higher than our SNR, because one pulse
+is 4 samples long and 10 log10(4) = 6.
+
+Example: sigma is fixed at 12 steps. At 6 dB the power ratio is 10^0.6 = 3.98, so
+A = 12 x sqrt(2 x 3.98) = 33.9 steps, a bit under 3 times the noise.
+
+How do I know the noise is right? For one pulse sample against one gap sample, theory says the
+gap wins with probability exp(-SNR / 2) / 2. The test `noise_matches_the_textbook_error_formula`
+measures this at 0, 3 and 6 dB with 400,000 random pairs each.
+
+What the model leaves out: other aircraft transmitting at the same time, reflections, pulses with
+sloped edges, and a transmitter whose clock runs slightly fast or slow.
+
+### Finding the preamble
+
+Slide a 64-sample window along the signal. 16 of its samples should be pulses ("on") and 48 should
+be gaps ("off"). Compare the averages:
+
+    average(on) > 2 x average(off)
+    on / 16 > 2 x off / 48
+    3 on > 2 off            and off = total - on, so
+    5 on > 2 total
+
+No division, only small multiplications, which is what hardware wants. Because it is a ratio, it
+works for strong and weak signals alike.
+
+Example with pulses of 100 and gaps of 10: on = 1600, total = 1600 + 480 = 2080. Then 5 x 1600 =
+8000 is more than 2 x 2080 = 4160, so it is a preamble. Its score is 3 on - off = 4320.
+
+The score rises as the window slides into place and falls after, so the best score gives the timing.
+
+### Reading the bits
+
+Add up the 4 samples of the first half and the 4 of the second half. The bigger one wins. No
+threshold is needed, because each bit carries its own comparison.
+
+### Two bugs the numbers revealed
+
+**The ceiling at 98%.** The first receiver never got above about 98%, even with a very strong signal.
+A test that demanded 200 out of 200 failed. All 70 losses in 5,000 messages had the same cause: a
+message ending in pulses that happened to fit the preamble, followed by silence, scored higher than
+the next real preamble. Fix: after a message, wait until the window holds only new samples.
+
+**Messages dropped half way.** At 9 dB the preamble was found 98% of the time but only 93% of
+messages arrived. A better score was allowed to restart reception at any moment, and data bits plus
+a little noise sometimes beat the real preamble. In numbers, with pulse height A: a perfect preamble
+scores 48A, or 40A if it falls half way between samples. The best that data can do is 32A. Fix: after
+the first 4 samples, a new preamble must score 1.5 times better. With 4,000 messages at 7 dB, the
+number abandoned went from 319 to 1.
+
+Both looked like "just noise" until I asked why a strong signal should ever fail.
+
+### Why a threshold of 2
+
+4,000 messages per level and 20 seconds of empty noise for each row (`sweep 4000 5`, after changing
+the two numbers in `preamble_score`):
+
+| on/off ratio | received at 5 dB | at 6 dB | at 7 dB | at 9 dB | false starts per second |
+|---|---|---|---|---|---|
+| 1.5 | 23.1% | 57.3% | 84.9% | 99.6% | 5,692 |
+| 1.75 | 23.6% | 58.0% | 84.5% | 99.6% | 261 |
+| **2** | 18.2% | 53.1% | 85.1% | 99.6% | 2.9 |
+| 2.25 | 7.5% | 33.6% | 71.8% | 99.4% | none seen |
+| 2.5 | 2.1% | 13.5% | 43.1% | 95.8% | none seen |
+
+It is a trade. 1.75 receives a little more of the weak signals but wakes up 90 times more often for
+nothing. That matters because a false start passes the CRC by luck about once in 2^24 (16.8 million).
+As an estimate, that is a made-up message every 18 hours at 1.75, and every 2 months at 2.
+
+### New Rust ideas
+
+| Rust | C++ | Where |
+|---|---|---|
+| `wrapping_mul` | unsigned overflow, which C++ allows silently | `Rng::next` |
+| `Some(r) if condition =>` | an extra `if` inside a `case` | `Receiver::push` |
+| `as_mut()?` | `if (!ptr) return nullopt;` | `Receiver::push` |
+| `.map(...).collect()` | `std::transform` into a new vector | `transmit` |
+| `thread::scope` | threads that are joined automatically, so they may borrow locals | `sweep.rs` |
+
+### Check yourself, stage 3
+
+1. Why compare "on" with "off" and not with a fixed number?
+2. SNR goes up by 6 dB. What happens to the pulse height A?
+3. Why must a later preamble score 1.5 times better to interrupt a message?
+
+<details><summary>Answers</summary>
+
+1. A fixed level would be too high for distant aircraft and too low when the noise rises. The ratio
+   adjusts itself.
+2. It doubles. 6 dB is 4 times the power, and power goes as A squared.
+3. Data bits can partly imitate a preamble, up to 2/3 of a perfect score. With noise on top they
+   sometimes won, and a good message was thrown away.
+
+</details>
+
+### Sources, stage 3
+
+- Signal format: the book's [introduction](https://mode-s.org/1090mhz/content/introduction.html).
+- Random numbers: SplitMix64, checked against the example values on
+  [Rosetta Code](https://rosettacode.org/wiki/Pseudo-random_numbers/Splitmix64).
