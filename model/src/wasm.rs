@@ -28,7 +28,7 @@ static STATE: Mutex<State> =
     Mutex::new(State {
         typed: String::new(), crc: TINY, loaded: 0, current: 0, text: String::new(),
         samples: Vec::new(), start: 0.0, locked_at: -1,
-        counts: Counts { trials: 0, preamble_found: 0, received: 0, wrong_accepted: 0 },
+        counts: Counts { trials: 0, preamble_found: 0, received: 0, wrong_accepted: 0, saved_by_format: 0 },
     });
 
 /// Text cannot cross the boundary directly. Rust keeps the string, and the page reads
@@ -219,6 +219,41 @@ pub extern "C" fn ui_true_start() -> f64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_locked_at() -> i32 {
     STATE.lock().unwrap().locked_at
+}
+
+/// Prepare the detector's two sides, 5 x on and 2 x total, for every sample. One line each.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_detector_trace() -> usize {
+    let mut state = STATE.lock().unwrap();
+    let mut receiver = Receiver::new();
+    let mut text = String::new();
+    for &sample in &state.samples {
+        let started = matches!(receiver.push(sample), Some(Event::Preamble { .. })) as u32;
+        let now = receiver.registers();
+        text += &format!("{}\t{}\t{started}\n", 5 * now.on, 2 * now.total);
+    }
+    state.text = text;
+    state.text.len()
+}
+
+/// Prepare the register values just after one sample, separated by tabs.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_registers(sample: usize) -> usize {
+    let mut state = STATE.lock().unwrap();
+    let mut receiver = Receiver::new();
+    let mut last = None;
+    for &value in state.samples.iter().take(sample + 1) {
+        last = receiver.push(value);
+    }
+    let now = receiver.registers();
+    let event = match last {
+        Some(Event::Preamble { .. }) => "start",
+        Some(Event::Message { .. }) => "done",
+        None => "",
+    };
+    state.text = format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:06X}\t{event}", now.on, now.total, now.blind,
+        now.busy, now.best, now.bits, now.balance, now.remainder);
+    state.text.len()
 }
 
 // ---------- many trials ----------

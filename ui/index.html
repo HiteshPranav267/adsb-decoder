@@ -66,6 +66,15 @@
       <span><b class="k-half"></b> half that decided the bit</span>
       <span><b class="k-other"></b> everything else</span>
       <span><b class="k-wrong">1</b> wrong bit</span></p>
+    <div id="hardware" hidden>
+      <h3>Inside the hardware</h3>
+      <p>The circuit in <code>rtl/</code> takes one sample at a time. It sees a preamble when the blue
+      line rises above the grey one. Click the signal, or drag the slider, to see what its registers
+      hold after that sample.</p>
+      <label class="slider"><span id="probe-label"></span><input id="probe" type="range" min="0" value="0"></label>
+      <dl id="registers"></dl>
+      <p id="probe-note"></p>
+    </div>
   </section>
 
   <section aria-labelledby="h-bits">
@@ -113,12 +122,24 @@
   <section id="contents" aria-labelledby="h-contents">
     <h2 id="h-contents">What the message says</h2>
     <p id="headline"></p>
-    <p id="distrust" hidden>The CRC fails for these bits, so a receiver would not use any of this.
-    Flip a bit in the message part and see how easily a wrong value looks believable.</p>
+    <p id="distrust" hidden>A receiver would throw these bits away and not use any of this. It is
+    shown so you can see how easily a wrong value looks believable.</p>
     <table>
       <thead><tr><th scope="col">Bits</th><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Meaning</th></tr></thead>
       <tbody id="working"></tbody>
     </table>
+  </section>
+
+  <section aria-labelledby="h-agree">
+    <h2 id="h-agree">Does the hardware agree?</h2>
+    <p id="agree-summary"></p>
+    <details><summary>All the comparisons</summary>
+      <div class="scroll" tabindex="0" role="group" aria-label="Comparison table, may scroll sideways"><table>
+        <thead><tr><th scope="col">Input</th><th scope="col">Samples</th><th scope="col">Starts</th>
+          <th scope="col">Messages</th><th scope="col">Accepted</th><th scope="col">Same</th></tr></thead>
+        <tbody id="agree-rows"></tbody>
+      </table></div>
+    </details>
   </section>
 
   <section aria-labelledby="h-odds">

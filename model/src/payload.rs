@@ -239,7 +239,8 @@ mod tests {
     use super::*;
     use crate::crc::ADSB;
 
-    // Published examples. The answers are printed in the book chapters named above.
+    // Published examples, with the answers printed in the book chapters named above.
+    // ALTITUDE_ODD has no printed altitude, but its altitude bits equal those of ALTITUDE.
     const CALLSIGN: u128 = 0x8D4840D6202CC371C32CE0576098;
     const ALTITUDE: u128 = 0x8D40621D58C382D690C8AC2863A7;
     const ALTITUDE_ODD: u128 = 0x8D40621D58C386435CC412692AD6;

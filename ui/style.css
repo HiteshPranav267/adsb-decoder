@@ -96,6 +96,16 @@ button:disabled { color: #6b776f; border-color: #aab5ae; cursor: default; backgr
 .k-wrong { background: #b3261e; color: #fff; }
 #chart-box svg { display: block; width: 100%; min-width: 600px; max-width: 860px; font: 14px Bahnschrift, "Segoe UI", sans-serif; }
 
+/* Hardware registers */
+h3 { font-size: 1.05rem; margin: 18px 0 6px; }
+code { font-family: var(--mono); }
+#registers { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+#registers div { border: 1px solid var(--soft); padding: 4px 10px; min-width: 118px; }
+#registers dt { font-size: .85rem; color: var(--soft); }
+#registers dd { margin: 0; font: 1.1rem/1.4 var(--mono); }
+.scroll { overflow-x: auto; }
+summary { cursor: pointer; padding: 4px 0; }
+
 /* Message contents */
 #headline { font-size: 1.3rem; }
 table { border-collapse: collapse; width: 100%; }

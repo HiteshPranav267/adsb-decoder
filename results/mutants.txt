@@ -1,0 +1,11 @@
+caught       one preamble tap off by one  (25 files differ)
+caught       threshold > becomes >=  (13 files differ)
+caught       running total one bit too narrow  (3 files differ)
+caught       a tie between halves reads as 1  (14 files differ)
+caught       settling lasts 5 samples, not 4  (1 files differ)
+caught       one generator bit wrong  (24 files differ)
+caught       blind for 62 samples, not 63  (7 files differ)
+caught       restart needs 1.5x or equal  (3 files differ)
+caught       format check looks for 16, not 17  (18 files differ)
+caught       blind counter ignores in_valid  (17 files differ)
+0 not caught

@@ -14,6 +14,18 @@ pub enum Event {
     Message { at: u64, msg: u128, remainder: u32 },
 }
 
+#[derive(Default)]
+pub struct Registers {
+    pub on: u32,
+    pub total: u32,
+    pub blind: usize,
+    pub busy: bool,
+    pub best: u32,      // score of the preamble that started this message
+    pub bits: u32,      // bits finished
+    pub balance: i32,   // first half minus second half of the current bit
+    pub remainder: u32, // CRC register
+}
+
 /// How long after a start the timing may still slide to a slightly better position.
 const SETTLING_SAMPLES: usize = 4;
 
@@ -115,6 +127,21 @@ impl Receiver {
         self.current = None;
         self.blind = PREAMBLE_SAMPLES - 1;
         Some(Event::Message { at, msg, remainder: ADSB.remainder(msg) })
+    }
+
+    /// The values the hardware registers would hold now, for the page.
+    pub fn registers(&self) -> Registers {
+        let (on, total) = preamble_sums(&self.window);
+        let mut now = Registers { on, total, blind: self.blind, ..Default::default() };
+        if let Some(reception) = &self.current {
+            now.busy = true;
+            now.best = reception.score;
+            now.bits = reception.bits;
+            now.balance = reception.halves[0] as i32 - reception.halves[1] as i32;
+            now.remainder = (0..reception.bits).rev()
+                .fold(0, |register, i| ADSB.serial_step(register, (reception.msg >> i) as u32 & 1));
+        }
+        now
     }
 
     pub fn push_all(&mut self, samples: &[u8]) -> Vec<Event> {

@@ -9,13 +9,13 @@ use std::fs;
 
 const FIRST_DB: i32 = 0;
 const LAST_DB: i32 = 16;
-const THREADS: usize = 4;
+const THREADS: usize = 3;
 
-/// Run `jobs` jobs on 4 threads and return the results in order.
+/// Run `jobs` jobs on a few threads and return the results in order.
 fn in_parallel<T: Send>(jobs: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let mut results: Vec<(usize, T)> = std::thread::scope(|scope| {
         let work = &work;
-        // Each thread takes every 4th job. `move` copies `part` into the thread.
+        // Each thread takes every 3rd job. `move` copies `part` into the thread.
         let handles: Vec<_> = (0..THREADS)
             .map(|part| scope.spawn(move || {
                 (part..jobs).step_by(THREADS).map(|job| (job, work(job))).collect::<Vec<_>>()
@@ -40,14 +40,14 @@ fn main() {
         (db, run(db as f64, trials, seed(db)))
     });
 
-    let mut csv = String::from("snr_db,seed,trials,preamble_found,received,wrong_accepted,\
+    let mut csv = String::from("snr_db,seed,trials,preamble_found,received,wrong_accepted,saved_by_format,\
         preamble_low,preamble_high,received_low,received_high\n");
     println!("{:>6} {:>9} {:>9}  (percent of {trials} trials)", "SNR dB", "preamble", "received");
     for (db, c) in &points {
         let (pl, ph) = wilson(c.preamble_found, c.trials);
         let (rl, rh) = wilson(c.received, c.trials);
-        csv += &format!("{db},{},{},{},{},{},{pl:.5},{ph:.5},{rl:.5},{rh:.5}\n",
-            seed(*db), c.trials, c.preamble_found, c.received, c.wrong_accepted);
+        csv += &format!("{db},{},{},{},{},{},{},{pl:.5},{ph:.5},{rl:.5},{rh:.5}\n",
+            seed(*db), c.trials, c.preamble_found, c.received, c.wrong_accepted, c.saved_by_format);
         let percent = |hits: u32| 100.0 * hits as f64 / c.trials as f64;
         println!("{db:>6} {:>9.2} {:>9.2}", percent(c.preamble_found), percent(c.received));
     }
@@ -82,7 +82,8 @@ fn chart(points: &[(i32, Counts)]) -> String {
     }
     svg += &format!("<text x=\"390\" y=\"402\" text-anchor=\"middle\">Signal-to-noise ratio while a \
         pulse is on, in 8 MHz (dB)</text>\n<text x=\"70\" y=\"28\">Messages found and received, \
-        {} random messages per point, 95% intervals</text>\n", points[0].1.trials);
+        {} random messages per point</text>\n\
+        <text x=\"710\" y=\"338\" text-anchor=\"end\" fill=\"#45544c\">95% intervals: bars behind the dots</text>\n", points[0].1.trials);
 
     // Two curves: a function that picks the count, a colour, and a label with its position.
     let curves: [(fn(&Counts) -> u32, &str, &str, f64, f64, &str); 2] = [

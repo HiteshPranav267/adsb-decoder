@@ -57,6 +57,15 @@ impl Crc {
         self.partial_remainder(value, self.data_bits())
     }
 
+    /// The same division done the way the hardware does it: keep only the remainder so far,
+    /// shift one bit in, and XOR the generator when a 1 falls off the top.
+    pub fn serial_step(&self, register: u32, bit: u32) -> u32 {
+        let shifted = register << 1 | bit;
+        let falls_off = register >> (self.parity_bits - 1) & 1 == 1;
+        // The generator's own top bit cancels the bit that fell off.
+        if falls_off { shifted ^ self.generator as u32 } else { shifted }
+    }
+
     /// What a transmitter does: put zeros after the data, divide, and send the
     /// remainder in place of the zeros.
     pub fn append_parity(&self, data: u128) -> u128 {
@@ -101,6 +110,20 @@ mod tests {
     fn rebuilds_the_parity_of_known_messages() {
         assert_eq!(ADSB.append_parity(KNOWN_GOOD >> 24), KNOWN_GOOD);
         assert_eq!(ADSB.append_parity(SECOND >> 24), SECOND);
+    }
+
+    #[test]
+    fn the_serial_version_gives_every_partial_remainder() {
+        for (crc, msg) in [(TINY, 0b1001110), (ADSB, KNOWN_GOOD), (ADSB, KNOWN_GOOD ^ 1 << 60)] {
+            let mut register = 0;
+            for position in 1..=crc.total_bits {
+                register = crc.serial_step(register, crc.bit(msg, position));
+                if position >= crc.parity_bits {
+                    assert_eq!(register, crc.partial_remainder(msg, position - crc.parity_bits));
+                }
+            }
+            assert_eq!(register, crc.remainder(msg));
+        }
     }
 
     #[test]

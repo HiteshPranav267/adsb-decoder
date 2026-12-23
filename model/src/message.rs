@@ -82,6 +82,12 @@ pub fn is_adsb(msg: u128) -> bool {
     matches!(FIELDS[0].extract(msg), 17 | 18)
 }
 
+/// The final decision on a received message. The CRC alone is not enough: it also passes
+/// for all zeros, and for a good message read one bit early (see the notes, stage 5).
+pub fn accept(msg: u128, remainder: u32) -> bool {
+    remainder == 0 && is_adsb(msg)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +100,16 @@ mod tests {
         let values = FIELDS.map(|field| field.extract(msg)); // |x| ... is a lambda
         assert_eq!(values, [17, 5, 0x4840D6, 0x202CC371C32CE0, 0x576098, 4]);
         assert!(is_adsb(msg));
+    }
+
+    #[test]
+    fn the_crc_alone_would_accept_these() {
+        use crate::crc::ADSB;
+        let early = parse_hex(KNOWN_GOOD).unwrap() >> 1; // ends in 0, so nothing is lost
+        for msg in [0, early] {
+            assert_eq!(ADSB.remainder(msg), 0);
+            assert!(!accept(msg, 0));
+        }
     }
 
     #[test]

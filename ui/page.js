@@ -24,6 +24,7 @@ let bitButtons = [];
 let rows = {};        // tape cells, by row
 let seed = 1;         // which noise to use next
 let livePoints = [];  // results of trials run in the page
+let trace = [];       // detector values for every sample of the last signal
 
 const cell = (tag, text = "", cls = "") => {
   const node = document.createElement(tag);
@@ -186,7 +187,7 @@ function drawVerdict() {
 
 function clearRadio() {
   $("radio-result").textContent = "";
-  $("wave-box").hidden = $("wave-key").hidden = true;
+  $("wave-box").hidden = $("wave-key").hidden = $("hardware").hidden = true;
 }
 
 function send() {
@@ -202,7 +203,35 @@ function send() {
     offTime ? `The receiver was fooled. It started at sample ${foundAt}, but the message began at ${sentAt}. ${wrong} of 112 bits are wrong.` :
     `Preamble found at sample ${foundAt} (really ${sentAt}). ` + (wrong === 0
       ? "All 112 bits are right." : `${wrong} of 112 bits ${wrong === 1 ? "is" : "are"} wrong, marked below. Does the CRC notice?`);
+  trace = textFrom(model.ui_detector_trace).trim().split("\n").map(line => line.split("\t").map(Number));
+  $("probe").max = trace.length - 1;
+  $("probe").value = received ? foundAt + 63 : 0;
+  $("hardware").hidden = false;
   drawWave();
+  drawRegisters();
+  $("wave-box").scrollLeft = Math.max(0, (received ? foundAt : model.ui_true_start()) * 3 - 30);
+}
+
+function drawRegisters() {
+  const sample = Number($("probe").value);
+  const [on, total, blind, busy, best, bits, balance, crc, event] =
+    textFrom(() => model.ui_registers(sample)).split("\t");
+  const [left, right] = trace[sample];
+  $("probe-label").textContent = `After sample ${sample}`;
+  const boxes = [["on", on], ["total", total], ["5 x on", left], ["2 x total", right],
+    ["best score", busy === "true" ? best : "-"], ["bits so far", busy === "true" ? bits : "-"],
+    ["half 1 - half 2", busy === "true" ? balance : "-"], ["CRC register", busy === "true" ? crc : "-"]];
+  $("registers").replaceChildren(...boxes.map(([name, value]) => {
+    const box = cell("div");
+    box.append(cell("dt", name), cell("dd", value));
+    return box;
+  }));
+  $("probe-note").textContent =
+    event === "start" ? "This sample starts reception, or restarts it with a better match." :
+    event === "done" ? "This sample completes bit 112. The message goes out and the slicer stops." :
+    busy === "true" ? `Receiving bit ${Number(bits) + 1}.` + (left > right ? " This looks like a preamble too, but it is not better enough to interrupt." : "") :
+    blind > 0 ? `Waiting ${blind} more samples, until the old message has left the window.` :
+    "Idle, looking for a preamble.";
 }
 
 function drawWave() {
@@ -212,7 +241,8 @@ function drawWave() {
   const wide = 3, high = 128, found = model.ui_locked_at();
   const canvas = $("wave"), draw = canvas.getContext("2d");
   canvas.width = samples.length * wide;
-  canvas.height = high + 26;
+  const probe = Number($("probe").value), low = 90; // height of the detector plot
+  canvas.height = high + 26 + low;
   draw.fillStyle = "#fff";
   draw.fillRect(0, 0, canvas.width, canvas.height);
   draw.font = "14px Consolas, monospace";
@@ -237,7 +267,17 @@ function drawWave() {
     draw.fillText(model.ui_bit(bit), left + 4 * wide, high + 18);
   }
   canvas.setAttribute("aria-label", "Signal strength over 144 microseconds. " + $("radio-result").textContent);
-  $("wave-box").scrollLeft = Math.max(0, (found >= 0 ? found : model.ui_true_start()) * wide - 30);
+  // The two sides of the detector's comparison, on a shared scale.
+  const peak = Math.max(...trace.map(([left, right]) => Math.max(left, right)));
+  [[1, "#8a968f"], [0, "#0b57a4"]].forEach(([side, colour]) => {
+    draw.strokeStyle = colour;
+    draw.lineWidth = 2;
+    draw.beginPath();
+    trace.forEach((values, i) => draw.lineTo((i + 0.5) * wide, canvas.height - 3 - values[side] * (low - 8) / peak));
+    draw.stroke();
+  });
+  draw.fillStyle = "#b3261e";
+  draw.fillRect(probe * wide, 0, 1, canvas.height); // the probe
 }
 
 // ---------- many trials ----------
@@ -274,7 +314,22 @@ function drawChart() {
   $("chart-box").innerHTML = svg + "</svg>";
 }
 
+function drawAgreement() {
+  const lines = COSIM_CSV.trim().split("\n").slice(1).map(line => line.split(","));
+  const sum = column => lines.reduce((total, line) => total + Number(line[column]), 0).toLocaleString("en");
+  const different = lines.filter(line => line[5] !== "yes").length;
+  $("agree-summary").textContent = `Recorded result: the circuit and the Rust receiver were given the same ` +
+    `${sum(1)} samples in ${lines.length} files. They reported ${sum(2)} starts and ${sum(3)} messages, ` +
+    (different === 0 ? "with no difference in any time, score, bit or remainder." : `and ${different} files differ.`);
+  $("agree-rows").replaceChildren(...lines.map(line => {
+    const row = cell("tr");
+    row.append(...line.map((value, i) => cell("td", i > 0 && i < 5 ? Number(value).toLocaleString("en") : value.replaceAll("_", " "))));
+    return row;
+  }));
+}
+
 function connectTrials() {
+  drawAgreement();
   $("recorded-trials").textContent = recorded()[0].trials.toLocaleString("en");
   for (const { snr } of recorded()) $("odds-snr").append(new Option(snr + " dB", snr, snr === 6, snr === 6));
   $("run-one").addEventListener("click", () => {
@@ -295,7 +350,7 @@ function connectTrials() {
 function drawContents() {
   if (mode !== "real") return;
   $("headline").textContent = textFrom(model.ui_headline);
-  $("distrust").hidden = model.ui_partial_remainder(model.ui_steps()) === 0;
+  $("distrust").hidden = model.ui_partial_remainder(model.ui_steps()) === 0 && Boolean(model.ui_is_adsb());
   $("working").replaceChildren(...textFrom(model.ui_explain).trim().split("\n").map(line => {
     const [start, len, name, meaning] = line.split("\t");
     const first = Number(start), last = first + Number(len) - 1;
@@ -369,6 +424,17 @@ function connect() {
   $("send").addEventListener("click", () => { seed++; send(); });
   showSnr();
   connectTrials();
+  $("probe").addEventListener("input", () => {
+    drawWave();
+    drawRegisters();
+    const box = $("wave-box"), at = Number($("probe").value) * 3; // keep the probe in view
+    if (at < box.scrollLeft || at > box.scrollLeft + box.clientWidth) box.scrollLeft = at - box.clientWidth / 2;
+  });
+  $("wave").addEventListener("click", event => {
+    $("probe").value = Math.floor(event.offsetX / 3);
+    drawWave();
+    drawRegisters();
+  });
 
   $("play").addEventListener("click", () => timer ? pause() : play());
   $("speed").addEventListener("change", () => { if (timer) { pause(); play(); } });

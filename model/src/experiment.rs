@@ -1,6 +1,7 @@
 //! Stage 6: count how often reception works, over many random messages.
 
 use crate::crc::ADSB;
+use crate::message::accept;
 use crate::receiver::{Event, Receiver};
 use crate::signal::{PREAMBLE_SAMPLES, Rng, transmit};
 
@@ -33,8 +34,9 @@ pub fn is_on_time(at: u64, start: f64) -> bool {
 pub struct Counts {
     pub trials: u32,
     pub preamble_found: u32,
-    pub received: u32,       // the CRC passed and every bit is right
-    pub wrong_accepted: u32, // the CRC passed but some bit is wrong
+    pub received: u32,       // accepted, and every bit is right
+    pub wrong_accepted: u32, // accepted, but some bit is wrong
+    pub saved_by_format: u32, // wrong, passed the CRC, rejected because it is not DF 17 or 18
 }
 
 impl Counts {
@@ -44,8 +46,10 @@ impl Counts {
         for event in events {
             match *event {
                 Event::Preamble { at, .. } => found |= is_on_time(at - base, trial.start),
-                Event::Message { msg, remainder: 0, .. } if msg == trial.sent => self.received += 1,
-                Event::Message { remainder: 0, .. } => self.wrong_accepted += 1,
+                Event::Message { msg, remainder, .. } if accept(msg, remainder) => {
+                    if msg == trial.sent { self.received += 1 } else { self.wrong_accepted += 1 }
+                }
+                Event::Message { remainder: 0, .. } => self.saved_by_format += 1,
                 Event::Message { .. } => {} // the CRC failed, so it is thrown away
             }
         }
