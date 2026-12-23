@@ -1,0 +1,9 @@
+[package]
+name = "adsb"
+version = "0.1.0"
+edition = "2024"
+
+# "lib" is for normal Rust use (tests, command line).
+# "cdylib" is what makes a .wasm file the browser can load.
+[lib]
+crate-type = ["lib", "cdylib"]
