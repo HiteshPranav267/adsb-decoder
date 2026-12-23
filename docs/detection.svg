@@ -16,7 +16,8 @@
 <text x="630" y="372" text-anchor="middle">14</text>
 <text x="710" y="372" text-anchor="middle">16</text>
 <text x="390" y="402" text-anchor="middle">Signal-to-noise ratio while a pulse is on, in 8 MHz (dB)</text>
-<text x="70" y="28">Messages found and received, 10000 random messages per point, 95% intervals</text>
+<text x="70" y="28">Messages found and received, 10000 random messages per point</text>
+<text x="710" y="338" text-anchor="end" fill="#45544c">95% intervals: bars behind the dots</text>
 <path d="M70.0 348.8V348.0" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="70.0" cy="348.4" r="3" fill="#0b57a4"/>
 <path d="M110.0 346.0V344.6" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="110.0" cy="345.4" r="3" fill="#0b57a4"/>
 <path d="M150.0 336.8V334.3" stroke="#0b57a4" stroke-width="5" opacity="0.4"/><circle cx="150.0" cy="335.6" r="3" fill="#0b57a4"/>

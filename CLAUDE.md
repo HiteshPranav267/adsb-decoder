@@ -23,10 +23,17 @@ Rust reference model.
 - Use messages from public datasets or ones we generate, and credit the source.
 
 ## Status
-Stage 1 done (2026-12-23): fields and CRC in Rust (`model/`), interactive page (`ui/`),
-notes in `docs/notes.md`.
-Stage 2 done (2026-12-23): callsign, 25 ft altitude, satellite height, velocity. Not decoded:
-Gillham altitude, positions (CPR), ground position and status messages.
-Stage 3 done (2026-12-23): noisy 8 MS/s signal, preamble detector and bit recovery in Rust, and a
-playable radio on the page. Hitesh to confirm: detector ratio 2 (trade-off table in the notes).
-Next: stage 4.
+Stages 1-6 done (2026-12-23). Stage 7 (recorded data) not done: it needs an RTL-SDR dongle, and
+the design's 8 MS/s is more than one can deliver, so it would need fewer samples per bit.
+
+- 1-2: fields, CRC, callsign, 25 ft altitude, satellite height, velocity (`model/`)
+- 3: noisy 8 MS/s signal, preamble detector, bit recovery (`signal.rs`, `receiver.rs`)
+- 4: `rtl/`, about 92 MHz on an ECP5 (`syn/run.sh`)
+- 5: circuit and Rust identical on 212 million samples (`tb/run.sh`), 10 of 10 faults caught
+- 6: 10,000 messages per level (`sweep`), chart in `docs/detection.svg`
+
+Not decoded: positions (CPR), Gillham altitude, ground position, status, 56-bit messages.
+Nothing is formally proved.
+
+For Hitesh to review: the detector ratio of 2 (trade-off table in the notes, stage 3), 8 MS/s with
+4 samples per pulse, and the check questions at the end of each stage in `docs/notes.md`.

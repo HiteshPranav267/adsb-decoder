@@ -208,8 +208,9 @@ sign bit says down.
 
 The same book, chapters [2](https://mode-s.org/1090mhz/content/ads-b/2-identification.html),
 [3](https://mode-s.org/1090mhz/content/ads-b/3-airborne-position.html) and
-[5](https://mode-s.org/1090mhz/content/ads-b/5-airborne-velocity.html). All five example messages
-and their answers come from there.
+[5](https://mode-s.org/1090mhz/content/ads-b/5-airborne-velocity.html). The five example
+messages come from there. Four have printed answers; the fifth is the other half of the altitude pair
+and has the same altitude bits.
 
 ## Stage 3: through the noise and back
 
@@ -340,3 +341,188 @@ As an estimate, that is a made-up message every 18 hours at 1.75, and every 2 mo
 - Signal format: the book's [introduction](https://mode-s.org/1090mhz/content/introduction.html).
 - Random numbers: SplitMix64, checked against the example values on
   [Rosetta Code](https://rosettacode.org/wiki/Pseudo-random_numbers/Splitmix64).
+
+## Stage 4: the hardware
+
+    samples -> preamble_detector -> bit_slicer -> crc24_serial
+                                              \-> 112-bit shift register
+
+One 8-bit sample goes in per clock. Nothing is stored for later: each message comes out 4 clocks
+after its last sample. A slower input is fine too, because every module waits for `valid`.
+
+### Running totals (preamble_detector)
+
+The Rust model adds up 64 samples for every new sample. In hardware that would be 64 numbers to add
+in one clock. But when the window slides by one, only one sample enters and one leaves:
+
+    window   3 5 2 7      sum 17
+    next     5 2 7 4      sum 17 + 4 - 3 = 18
+
+The total needs one such update. The "on" sum covers four groups of four samples, so four samples
+enter and four leave.
+
+The test 5 x on > 2 x total needs no multiplier. 5 x on is (on << 2) + on, and a fixed shift is
+just wiring.
+
+The work is split over two clocks (a pipeline): update the sums, then compare them. The sample
+travels along in its own registers, so that the hit and the sample it belongs to arrive together.
+
+### One signed number per bit (bit_slicer)
+
+Two sums and a comparison would do. It is smaller to add the first four samples and subtract the
+last four, and look at the sign:
+
+    samples 90 95 88 91 | 12 9 15 11      +364 - 47 = +317, positive, so 1
+
+### The CRC as a shift register (crc24_serial)
+
+The long division of stage 1 only ever needs the "remainder so far". For each new bit, shift it in.
+If a 1 falls off the top, XOR the generator in. The tiny message `1001110`, with 3 register bits:
+
+    bit in     1    0    0    1    1    1    0
+    register  001  010  100  010  101  000  000     after each bit
+                              ^         ^
+                              a 1 fell off here, so XOR
+
+At the first mark the register held 100 and the new bit was 1. Shift: 1|001. A 1 fell off, so XOR
+the lower bits of 1011, which are 011: 001 XOR 011 = 010. The final 000 means pass.
+
+The generator has 25 bits but the register only 24. The top bit of the generator always meets the 1
+that fell off and cancels it, so it never has to be stored. The Rust test
+`the_serial_version_gives_every_partial_remainder` checks that both forms give the same numbers at
+every step.
+
+### Area and speed
+
+`syn/run.sh` maps the design to a small ECP5 FPGA with Yosys and nextpnr. The numbers are in
+`results/synthesis.txt`. Most of the area is flip-flops: the 64-sample window alone is 64 x 8 = 512,
+and the message register 112.
+
+The slowest path starts at the stored best score, goes through the "1.5 times better" comparison to
+the start decision, and ends at the slicer's `busy` register. To go faster, that comparison is the
+place to add a pipeline register. There is no need: one sample per clock only needs 8 MHz.
+
+One thing the tools disagreed on: Verilator accepts `window <= '{default: '0}`, but this Yosys does
+not, so the reset is written as a loop.
+
+### Three SystemVerilog points
+
+- `<=` in `always_ff` updates all registers together at the clock edge. That is why
+  `window[i] <= window[i-1]` in a loop shifts by one, and does not copy one value everywhere.
+- Widths are chosen from the largest possible value: 64 samples x 255 = 16320 needs 14 bits.
+- The start decision uses `busy` and `count` from registers, and the slicer's next state uses the
+  start decision. There is no loop, because registers sit in between.
+
+### Check yourself, stage 4
+
+1. Why does the total never drift, although it is only ever updated and never recomputed?
+2. Why does the slicer not need the old balance at the first sample of a bit?
+3. What would happen to the CRC if `bit_first` were stuck at 0?
+
+<details><summary>Answers</summary>
+
+1. The numbers are whole numbers, so nothing is rounded, and every sample added is later subtracted
+   exactly once. Reset clears the window and the sums together.
+2. Each bit is judged on its own, so it starts from 0.
+3. Each message would start from the remainder of the one before. That is harmless after a good
+   message (remainder 0), but after a bad one the next good message would fail.
+
+</details>
+
+## Stage 5: does the hardware do what the model does?
+
+Rust writes files of 8-bit samples. The simulated circuit (Verilator) and the Rust receiver both
+read the same files, and each writes a list of events:
+
+    P 136 1246
+    M 1032 8e9b52aeb450d6bf98abab695204 000000 1
+
+P is a preamble: sample number and score. M is a message: sample number, the bits, the remainder,
+and 1 if it was accepted.
+
+Every line must be identical. The two are written differently on purpose. Rust adds 64 samples
+afresh each time and the hardware keeps running totals, so a mistake in one is unlikely to be
+copied in the other.
+
+The inputs are random messages at 17 noise levels and random times, 1 second of empty noise,
+messages with no pause, a strong message on top of a weak one, and streams that are not radio at
+all (random bytes, only 0 and 255) to reach the largest sums. Each file runs twice: with a sample on
+every clock, and with random idle clocks.
+
+**Can the comparison fail?** `tb/mutants.sh` damages the hardware in one place at a time and checks
+that the comparison notices. The first time, one fault survived: letting the timing slide for 5
+samples and not 4. In 23.7 million samples, no input ever depended on that limit. So I added one that
+does, two aircraft starting 0 to 12 samples apart, and now that fault is caught too. The results are
+in `results/mutants.txt`.
+
+### A wrong message that passes the CRC
+
+With 10,000 messages per level, the CRC passed on three wrong messages. By luck alone that should
+happen about once in 16.8 million. All three were the sent message shifted right by one bit: the
+receiver had started exactly 1 microsecond early.
+
+    sent   8f2bddb36245f36c0512b4e29a90   1000 1111 ...
+    got    4795eed9b122f9b602895a714d48   0100 0111 ...
+
+The CRC cannot see this. A good message is a multiple of the generator. If its last bit is 0,
+dropping that 0 divides it by x, and the result is still a multiple. It is like 420 and 42: both are
+multiples of 7.
+
+What gives it away is the downlink format. 10001 (17) turned into 01000 (8). So the receiver now
+accepts a message only if the CRC passes and the format is 17 or 18. The same check stops the
+all-zero message, whose remainder is 0 with any generator.
+
+### Check yourself, stage 5
+
+1. Why run every file a second time with idle clocks?
+2. The model and the hardware agree on everything. Does that show the receiver is good?
+3. Why does the CRC not notice a message shifted by one bit?
+
+<details><summary>Answers</summary>
+
+1. A register that forgets to check `valid` works perfectly when a sample arrives on every clock.
+2. No. It shows they behave the same. If the idea is bad, both are bad in the same way. Stage 6
+   measures how good it is.
+3. If the last bit is 0, the shifted message is still a multiple of the generator.
+
+</details>
+
+## Stage 6: how weak can the signal be?
+
+For each level from 0 to 16 dB: 10,000 random messages, each at a random time (including fractions
+of a sample) inside 144 microseconds of noise.
+
+- **Preamble found**: a start was reported within 2 samples (half a chip) of the truth.
+- **Received**: the message was accepted and all 112 bits are right.
+
+### Error bars
+
+If 8 of 10 messages arrive, the true rate is not exactly 80%. The Wilson interval gives the range of
+true rates that fit the result: 49% to 94% for 8 of 10. With 10,000 trials it shrinks to about plus
+or minus 1 point in the middle of the curve. It also behaves well at the ends, where 0 out of 100
+does not mean "impossible".
+
+These intervals cover only the luck of the draw. They say nothing about how well the noise model
+matches a real antenna.
+
+### Reading the chart
+
+The preamble curve is always to the left: hearing that somebody spoke is easier than catching every
+word. To receive a message, the start and all 112 bits must be right. Even a 0.5% chance of error
+per bit leaves only 0.995^112 = 57% of messages.
+
+### Check yourself, stage 6
+
+1. Why is the received curve steeper than an error rate for one bit would be?
+2. At 0 dB no message out of 10,000 arrived. Can we say it never happens?
+3. What would you change first to receive weaker messages?
+
+<details><summary>Answers</summary>
+
+1. All 112 bits must survive, so a small change in the error rate per bit is raised to the power
+   of 112.
+2. No. Only that the rate is probably below about 0.04%, the top of the interval.
+3. For example correct 1 wrong bit using the remainder. Each single flipped bit gives its own
+   remainder (the two-bit test of stage 1 shows this), so a table can say which bit it was. The risk is accepting more wrong messages.
+
+</details>

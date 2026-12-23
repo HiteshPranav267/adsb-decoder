@@ -1,47 +1,109 @@
 # adsb-decoder
 
-![The page part way through the CRC long division](docs/ui.png)
+![The page: a noisy signal, the recovered bits and the detector inside the hardware](docs/ui.png)
 
-Decoding the messages aircraft broadcast on 1090 MHz, first in Rust and later in SystemVerilog.
-So far (stage 1 of 7) it splits a message into its fields and checks the CRC.
+A receiver for the messages aircraft broadcast on 1090 MHz, written in SystemVerilog and checked
+sample for sample against a Rust model.
 
-## Run it
+It takes 8-bit magnitude samples at 8 MS/s, finds the preamble, recovers the 112 bits and checks
+the CRC. The Rust side also reads the callsign, altitude and velocity, and makes the noisy test
+signals. There is no radio in this project: every signal here is simulated.
 
-You need Rust, plus the WebAssembly target: `rustup target add wasm32-unknown-unknown`
+## Try it
+
+You need Rust and its WebAssembly target: `rustup target add wasm32-unknown-unknown`
 
     cd model
     cargo test
     cargo run --bin decode -- 8D4840D6202CC371C32CE0576098
     cargo run --bin build_ui
 
-Then open `ui/index.html`. Click bits to damage the message and step through the division to see
-whether the CRC notices. The page runs the same Rust code as the tests, compiled to WebAssembly.
+Then open `ui/index.html`. Send a message through noise, see which bits break, step through the CRC
+and look at the hardware registers at any moment. The page runs the same Rust code as the tests.
 
-## What is checked
+The hardware checks need Linux or WSL with Verilator, Yosys and nextpnr
+([OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) has all three):
+
+    bash tb/run.sh            # circuit against Rust, about 26 million samples, twice
+    bash tb/run.sh build/full 10000   # the same on every message behind the chart
+    bash tb/mutants.sh        # damage the circuit and check that the comparison notices
+    bash syn/run.sh           # area and speed on an ECP5 FPGA
+
+The chart comes from `cargo run --release --bin sweep`, run in `model/`.
+
+## Results
+
+![Detection rate against signal-to-noise ratio](docs/detection.svg)
+
+10,000 random messages per point, at random times, seeds 6000 to 6016
+([all numbers](results/detection.csv)):
+
+| SNR | Preamble found | Message received (95% interval) |
+|---|---|---|
+| 0 dB | 0.52% | 0.00% (0.00-0.04) |
+| 3 dB | 12.72% | 0.04% (0.02-0.10) |
+| 4 dB | 30.89% | 2.44% (2.15-2.76) |
+| 5 dB | 56.74% | 18.40% (17.65-19.17) |
+| 6 dB | 81.88% | 53.54% (52.56-54.52) |
+| 7 dB | 96.07% | 84.28% (83.55-84.98) |
+| 8 dB | 99.34% | 96.62% (96.25-96.96) |
+| 9 dB | 99.85% | 99.54% (99.39-99.66) |
+| 10 dB | 99.97% | 99.92% (99.84-99.96) |
+| 12 dB | 100.00% | 100.00% (99.96-100.00) |
+| 16 dB | 100.00% | 100.00% (99.96-100.00) |
+
+SNR is pulse power over noise power, A^2 / (2 sigma^2), while a pulse is on and with all the noise in
+the 8 MHz sampled band. Eb/N0 is 6 dB higher.
+
+In 60 seconds of empty noise (480 million samples) the receiver started by mistake 144 times, about
+2.4 times a second. None of those passed the CRC ([numbers](results/noise.csv)).
+
+Size and speed on a small FPGA (Lattice ECP5-25F, speed grade 6, Yosys and nextpnr, from
+[`bash syn/run.sh`](results/synthesis.txt)):
+
+| Logic cells | Flip-flops | Max clock, 3 placement seeds | Clock needed |
+|---|---|---|---|
+| 468 (1.9% of the chip) | 761 | 92, 93 and 95 MHz | 8 MHz |
+
+This is a place-and-route estimate. It has not run on a real board.
+
+## What is checked, and how
 
 | Claim | How |
 |---|---|
-| One published message splits into the right fields | example test |
-| Two published messages give remainder 0, and their parity can be rebuilt | example tests |
-| Any 1 flipped bit is caught | all 112 positions, on one message |
-| Any 2 flipped bits are caught | all 6,216 pairs, on one message |
-| Damage shaped like the generator is missed | all 88 positions, on one message |
-| Bad input is rejected with a reason | example tests |
+| The circuit and the Rust receiver report the same events | random and hand-picked inputs, 212 million samples and 392,530 events, run with and without idle clocks: [no difference](results/cosim.csv) |
+| The comparison can fail | 10 deliberate faults in the circuit, [all noticed](results/mutants.txt) |
+| Any 1 or 2 flipped bits are caught by the CRC | every case, on one message (112 and 6,216) |
+| Every 25 ft altitude code is decoded | every case (2,048) |
+| Callsign, altitude and velocity are read correctly | four published examples with printed answers, plus made-up edge cases |
+| The noise has the right strength | random, against the textbook error formula at 3 levels |
 
-Nothing is formally proved, and there is no random testing yet.
+Nothing here is formally proved.
 
 ## What I learned
 
-See [docs/notes.md](docs/notes.md), which works a 7-bit CRC by hand before the real one.
+- A strong signal that still fails 2% of the time is a bug, not noise. The end of one message looked
+  like the start of the next.
+- Finding the preamble is not enough. Data bits sometimes looked like a better preamble and
+  interrupted a good message. A stricter restart rule took reception at 9 dB from 93% to over 99%.
+- A CRC does not notice a message read exactly one bit early. Three such messages turned up in
+  170,000, so the receiver also checks the message format.
+
+The full story, with the maths worked by hand, is in [docs/notes.md](docs/notes.md).
 
 ## Known limits
 
-- The payload is not decoded yet: no callsign, position or speed.
-- The CRC only detects errors. It does not correct them.
-- "Remainder 0" is the right test for ADS-B (DF 17 and 18), not for every Mode S format.
-- For learning only, not for navigation.
+- Simulated signals only. The noise model leaves out overlapping traffic, reflections, sloped pulse
+  edges and transmitter clock error. Real reception will be worse than the chart.
+- Not decoded: positions (CPR), altitudes in the older Gillham code, ground positions, status
+  messages, and the shorter 56-bit Mode S messages.
+- The CRC is used only to reject messages, not to repair them.
+- 8 MS/s is more than a cheap RTL-SDR dongle can deliver, so recordings from one would need a
+  version with fewer samples per bit. The optional dongle stage has not been done.
+- For learning only, not for navigation. It never transmits.
 
 ## Credit
 
-The format, the generator and both test messages come from Junzi Sun,
-[The 1090 Megahertz Riddle](https://mode-s.org/1090mhz/).
+Message formats, the CRC generator and all example messages come from Junzi Sun,
+[The 1090 Megahertz Riddle](https://mode-s.org/1090mhz/). The ICAO and RTCA documents behind it were
+not checked directly.
