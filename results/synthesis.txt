@@ -1,0 +1,9 @@
+ECP5-25F, speed grade 6, Yosys 0.72+113, nextpnr-0.11.1-228-g3e606a97
+101   CCU2C
+198   LUT4
+6   PFUMX
+761   TRELLIS_FF
+TRELLIS_COMB:     468/  24288     1%
+seed 1: 92.94 MHz
+seed 2: 95.17 MHz
+seed 3: 91.61 MHz

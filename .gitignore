@@ -1,3 +1,5 @@
 target/
 # build output, made by: cargo run --bin build_ui
 ui/model.js
+# Verilator, sample files and synthesis output
+build/
