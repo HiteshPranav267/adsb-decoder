@@ -35,5 +35,5 @@ the design's 8 MS/s is more than one can deliver, so it would need fewer samples
 Not decoded: positions (CPR), Gillham altitude, ground position, status, 56-bit messages.
 Nothing is formally proved.
 
-For Hitesh to review: the detector ratio of 2 (trade-off table in the notes, stage 3), 8 MS/s with
-4 samples per pulse, and the check questions at the end of each stage in `docs/notes.md`.
+Settled 2026-12-24 (Hitesh left it to Claude): detector ratio 2 (trade-off table in the notes, stage 3), 8 MS/s with
+4 samples per pulse. Next: Hitesh does the check questions at the end of each stage in `docs/notes.md`.
