@@ -11,7 +11,9 @@ signals. There is no radio in this project: every signal here is simulated.
 
 ## Try it
 
-You need Rust and its WebAssembly target: `rustup target add wasm32-unknown-unknown`
+**[Open the live page](https://hiteshpranav267.github.io/adsb-decoder/)**. Nothing to install.
+
+To run it yourself you need Rust and its WebAssembly target: `rustup target add wasm32-unknown-unknown`
 
     cd model
     cargo test
