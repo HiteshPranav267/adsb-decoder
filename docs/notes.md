@@ -526,3 +526,35 @@ per bit leaves only 0.995^112 = 57% of messages.
    remainder (the two-bit test of stage 1 shows this), so a table can say which bit it was. The risk is accepting more wrong messages.
 
 </details>
+
+## The page and the manual
+
+### From a distance to a signal
+
+The first tab needs a signal strength for each plane (`model/src/tower.rs`). In open air, twice the
+distance leaves a quarter of the power. In dB that is
+
+    SNR = 10 - 20 * log10(km / 100) - extra noise
+
+Example: at 200 km, log10(2) = 0.301, so the SNR is 10 - 6.02 = 3.98 dB. The chart of stage 6 says that
+about 2 of 100 messages arrive there. At 50 km it is 16.02 dB and nearly all arrive.
+
+The 10 dB at 100 km was chosen so that the edge falls on the screen. It is not a measurement of a real
+aerial. Everything after that number is the same noise, detector and CRC as in the tests.
+
+### The same message again
+
+Each message on the page is sent with a seed. The seed decides all the noise, so "Take its last message
+apart" does not need to store the signal. It sends the same bits with the same seed, and the same
+bits break.
+
+### Making the manual again
+
+The manual is written in Typst. The code in it is cut out of the source files when it is built, and the
+chart is read from `results/detection.csv`, so neither can go out of date unnoticed. The numbers in the
+text do have to be checked by hand.
+
+    python docs/manual/screenshots.py     # after a change to the page: pictures and marks (Playwright, Edge)
+    python docs/manual/cover.py           # after a change to the covers
+    typst compile --root . --font-path docs/manual/fonts --ignore-system-fonts docs/manual/manual.typ docs/ADSB_Decoder_Manual.pdf
+    typst compile --root . --font-path docs/manual/fonts --ignore-system-fonts --pages 1 --ppi 100 docs/manual/manual.typ docs/manual/cover.png

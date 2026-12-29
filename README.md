@@ -1,6 +1,6 @@
 # adsb-decoder
 
-![The page: a noisy signal, the recovered bits and the detector inside the hardware](docs/ui.png)
+[![The page: drag planes around a radio tower and see which messages it can still read](docs/ui.png)](https://hiteshpranav267.github.io/adsb-decoder/)
 
 A receiver for the messages aircraft broadcast on 1090 MHz, written in SystemVerilog and checked
 sample for sample against a Rust model.
@@ -11,17 +11,28 @@ signals. There is no radio in this project: every signal here is simulated.
 
 ## Try it
 
-**[Open the live page](https://hiteshpranav267.github.io/adsb-decoder/)**. Nothing to install.
+**[Open the live page](https://hiteshpranav267.github.io/adsb-decoder/)**. Nothing to install, and it works on a phone.
 
-To run it yourself you need Rust and its WebAssembly target: `rustup target add wasm32-unknown-unknown`
+You are the radio tower. Drag a plane away until you lose it, give it your own callsign, then take its
+last message apart: flip bits, look at the noisy signal, step through the CRC, and guess how many of 100
+messages get through. Six short missions show the way. The page runs the same Rust code as the tests.
+The aircraft are invented, and the step from distance to signal strength is a simple formula.
+
+<a href="docs/ADSB_Decoder_Manual.pdf"><img src="docs/manual/cover.png" alt="Cover of the manual: an airliner shouting ones and zeros at an aerial" width="170" align="right"></a>
+
+**[Read the manual](docs/ADSB_Decoder_Manual.pdf)** (PDF, 28 pages): what ADS-B is, how the receiver
+works with an example on paper, a tour of the page, the Rust code line by line, and a one-page quick guide.
+
+### Run it yourself
+
+You need Rust and its WebAssembly target: `rustup target add wasm32-unknown-unknown`
 
     cd model
     cargo test
     cargo run --bin decode -- 8D4840D6202CC371C32CE0576098
     cargo run --bin build_ui
 
-Then open `ui/index.html`. Send a message through noise, see which bits break, step through the CRC
-and look at the hardware registers at any moment. The page runs the same Rust code as the tests.
+Then open `ui/index.html`.
 
 The hardware checks need Linux or WSL with Verilator, Yosys and nextpnr
 ([OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) has all three):

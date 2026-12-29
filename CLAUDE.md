@@ -32,6 +32,9 @@ the design's 8 MS/s is more than one can deliver, so it would need fewer samples
 - 5: circuit and Rust identical on 212 million samples (`tb/run.sh`), 10 of 10 faults caught
 - 6: 10,000 messages per level (`sweep`), chart in `docs/detection.svg`
 
+- Page rebuilt 2026-12-29 as a sky to play with (`ui/`, `tower.rs`): six missions, six tabs, all results from Rust
+- Manual, 28 pages: `docs/ADSB_Decoder_Manual.pdf`, sources in `docs/manual/` (how to rebuild: end of `docs/notes.md`)
+
 Not decoded: positions (CPR), Gillham altitude, ground position, status, 56-bit messages.
 Nothing is formally proved.
 
