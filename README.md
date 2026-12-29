@@ -9,14 +9,17 @@ It takes 8-bit magnitude samples at 8 MS/s, finds the preamble, recovers the 112
 the CRC. The Rust side also reads the callsign, altitude and velocity, and makes the noisy test
 signals. There is no radio in this project: every signal here is simulated.
 
-## Try it
+## How to use it
 
-**[Open the live page](https://hiteshpranav267.github.io/adsb-decoder/)**. Nothing to install, and it works on a phone.
+**Live page: [hiteshpranav267.github.io/adsb-decoder](https://hiteshpranav267.github.io/adsb-decoder/)**. Nothing to install, and it works on a phone.
 
-You are the radio tower. Drag a plane away until you lose it, give it your own callsign, then take its
-last message apart: flip bits, look at the noisy signal, step through the CRC, and guess how many of 100
-messages get through. Six short missions show the way. The page runs the same Rust code as the tests.
-The aircraft are invented, and the step from distance to signal strength is a simple formula.
+1. You are the radio tower. **Drag a plane** to the right until you lose it, or turn up the radio noise.
+2. Type your own callsign and press **Send**. The tower reads it back.
+3. Open **One message** and tap a bit to damage it. **The signal** and **The check** show how the receiver notices.
+4. In **How far?**, guess how many of 100 messages get through, then send them.
+
+Six short missions at the top lead through all of this, and you can skip them. The page runs the same Rust code
+as the tests. The aircraft are invented, and the step from distance to signal strength is a simple formula.
 
 <a href="docs/ADSB_Decoder_Manual.pdf"><img src="docs/manual/cover.png" alt="Cover of the manual: an airliner shouting ones and zeros at an aerial" width="170" align="right"></a>
 
