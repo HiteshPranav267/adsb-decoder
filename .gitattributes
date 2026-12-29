@@ -1,2 +1,4 @@
 # Shell scripts must keep Unix line endings to run in WSL.
 *.sh text eol=lf
+# Never touch line endings inside a PDF.
+*.pdf binary
