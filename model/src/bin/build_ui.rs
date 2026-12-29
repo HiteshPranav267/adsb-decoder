@@ -38,9 +38,10 @@ fn main() {
         .expect("wasm file not found, run this from the model/ folder");
     let results = fs::read_to_string("../results/detection.csv").expect("run the sweep first");
     let cosim = fs::read_to_string("../results/cosim.csv").expect("run tb/run.sh first");
+    let mutants = fs::read_to_string("../results/mutants.txt").expect("run tb/mutants.sh first");
     // {:?} prints a string with quotes and \n escapes, which JavaScript reads the same way.
     let script = format!("const MODEL_WASM = \"{}\";\nconst DETECTION_CSV = {results:?};\n\
-        const COSIM_CSV = {cosim:?};\n", base64(&wasm));
+        const COSIM_CSV = {cosim:?};\nconst MUTANTS_TXT = {mutants:?};\n", base64(&wasm));
     fs::write("../ui/model.js", script)
         .expect("could not write ui/model.js");
     println!("wrote ui/model.js ({} bytes of wasm)", wasm.len());

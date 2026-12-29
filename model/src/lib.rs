@@ -10,4 +10,5 @@ pub mod message;
 pub mod payload;
 pub mod receiver;
 pub mod signal;
+pub mod tower;
 pub mod wasm;
