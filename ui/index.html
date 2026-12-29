@@ -3,166 +3,275 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ADS-B message check</title>
+<title>Tower, do you read? An ADS-B receiver to play with</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Did this aircraft message arrive intact?</h1>
-  <p>Aircraft broadcast their position and identity in 112-bit ADS-B messages. The last
-  24 bits are a CRC. Divide the whole message by a fixed 25-bit pattern, and an undamaged
-  message leaves nothing behind.</p>
+<header class="top">
+  <div class="masthead">
+    <h1>Tower, do you read?</h1>
+    <p>Every airliner keeps announcing who it is by radio. You are the tower, trying to read it through the noise.</p>
+  </div>
+  <div id="tabs" role="tablist" aria-label="Parts of the page">
+    <button type="button" role="tab" id="tab-sky" aria-controls="sky-page" data-page="sky">The sky</button>
+    <button type="button" role="tab" id="tab-message" aria-controls="message-page" data-page="message">One message</button>
+    <button type="button" role="tab" id="tab-signal" aria-controls="signal-page" data-page="signal">The signal</button>
+    <button type="button" role="tab" id="tab-division" aria-controls="division-page" data-page="division">The check</button>
+    <button type="button" role="tab" id="tab-range" aria-controls="range-page" data-page="range">How far?</button>
+    <button type="button" role="tab" id="tab-tested" aria-controls="tested-page" data-page="tested">Is it right?</button>
+  </div>
 </header>
 
+<p id="build-error" role="alert" hidden>The model is not built yet. In the model folder run: cargo run --bin build_ui</p>
+
+<aside id="plan" aria-labelledby="plan-title">
+  <div class="stub"><span class="sr">Mission </span><b id="plan-number">1</b><span id="plan-of"></span></div>
+  <div class="plan-text" aria-live="polite">
+    <h2 id="plan-title"></h2>
+    <p id="plan-task"></p>
+  </div>
+  <div class="plan-buttons">
+    <button type="button" id="plan-next" class="main">Next</button>
+    <button type="button" id="plan-go"></button>
+    <button type="button" id="plan-skip" class="quiet">Skip</button>
+    <button type="button" id="plan-hide" class="quiet">Hide missions</button>
+  </div>
+</aside>
+
 <main>
-  <section aria-labelledby="h-message">
-    <h2 id="h-message">Message</h2>
-    <fieldset class="modes">
-      <legend class="sr">What to divide</legend>
-      <label><input type="radio" name="mode" value="tiny"> 7-bit warm-up</label>
-      <label><input type="radio" name="mode" value="real" checked> Real 112-bit message</label>
-    </fieldset>
+<!-- 1. THE SKY -->
+<section id="sky-page" role="tabpanel" aria-labelledby="tab-sky">
+  <div id="sky">
+    <svg id="static" aria-hidden="true"><defs>
+      <pattern id="crackle" width="74" height="58" patternUnits="userSpaceOnUse">
+        <path d="M6 12l5 7 3-9 5 12 3-7M47 38l4-8 4 13 4-9 5 6M38 8l3 5 3-6M9 47l4-5 3 7" fill="none" stroke="#fff" stroke-width="1.6"/>
+      </pattern></defs><rect width="100%" height="100%" fill="url(#crackle)"/></svg>
+    <div id="posts" aria-hidden="true"></div>
+    <svg id="roofs" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#072a31" d="M0 120V34h118v24h54V22l34-16 34 16v50h70V48h84v30h46V60l30-18 30 18v26h98V66h72v22h60V72h104v20h50l26-16 26 16h110V80h78v14h176v26z"/>
+      <path fill="#f6b73c" d="M24 52h12v14H24zM52 52h12v14H52zM188 44h10v12h-10zM330 62h10v12h-10zM352 62h10v12h-10zM608 80h12v10h-12zM770 84h10v10h-10z"/>
+    </svg>
+    <svg id="aerial" viewBox="0 0 120 170" aria-hidden="true">
+      <g id="aerial-lean">
+        <path d="M60 170C60 130 58 104 74 66" fill="none" stroke="#fff4dc" stroke-width="6" stroke-linecap="round"/>
+        <g stroke="#fff4dc" stroke-width="5" stroke-linecap="round"><path d="M42 50l66 30M52 36l-13 31M70 43l-14 34M88 52l-12 29M104 62l-9 24"/></g>
+        <circle cx="66" cy="98" r="11" fill="#f6b73c"/><circle cx="70" cy="96" r="2.6" fill="#072a31"/>
+        <path d="M62 104q5 3 9-1" fill="none" stroke="#072a31" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <div id="pulses" aria-hidden="true"></div>
+    <div id="planes"></div>
+  </div>
+  <div class="sky-controls">
+    <label class="slider"><span>Radio noise: <b id="static-value"></b></span>
+      <input id="static-level" type="range" min="0" max="12" step="1" value="0"></label>
+    <button type="button" id="fly"></button>
+  </div>
 
-    <form id="entry" novalidate>
-      <label for="hex">28 hex digits</label>
-      <div class="entry-row">
-        <input id="hex" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"
-               aria-describedby="error" value="8D4840D6202CC371C32CE0576098">
-        <button type="submit">Load</button>
-      </div>
-      <p id="error" role="alert"></p>
-      <p class="samples">Known-good messages:
-        <button type="button" class="link" data-hex="8D4840D6202CC371C32CE0576098">callsign</button>
-        <button type="button" class="link" data-hex="8D406B902015A678D4D220AA4BDA">another callsign</button>
-        <button type="button" class="link" data-hex="8D40621D58C382D690C8AC2863A7">altitude</button>
-        <button type="button" class="link" data-hex="8D485020994409940838175B284F">ground speed</button>
-        <button type="button" class="link" data-hex="8DA05F219B06B6AF189400CBC33F">airspeed</button>
-      </p>
+  <div class="ticket pass">
+    <div class="pass-main">
+      <h2><span id="pass-title"></span> <small>according to the tower</small></h2>
+      <dl id="heard" class="passfields"></dl>
+      <p id="last-event"></p>
+      <button type="button" id="take-apart">Take its last message apart</button>
+    </div>
+    <form id="rename" class="pass-stub" novalidate>
+      <label for="callsign">Give it your own <button type="button" class="term" data-term="callsign">callsign</button></label>
+      <div class="row-input"><input id="callsign" type="text" maxlength="8" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-describedby="callsign-error">
+        <button type="submit" class="main">Send</button></div>
+      <p id="callsign-error" role="alert"></p>
+      <details><summary>Set distance and height exactly</summary>
+        <label class="slider"><span>Distance: <b id="distance-value"></b></span>
+          <input id="distance" type="range" min="10" max="260" step="1"></label>
+        <label class="slider"><span>Height: <b id="height-value"></b></span>
+          <input id="height" type="range" min="1000" max="40000" step="250"></label>
+        <p id="strength"></p>
+      </details>
     </form>
-    <p id="tiny-intro" hidden>Four data bits, <b>1001</b>, followed by three parity bits,
-    <b>110</b>. The generator is <b>1011</b>. The method is the same as the real one, small
-    enough to do on paper.</p>
+  </div>
+  <details class="on-dark"><summary>Everything sent so far</summary>
+    <ol id="log"></ol></details>
+  <details class="on-dark"><summary>What is real here, and what is not?</summary>
+    <p>All the aircraft are invented and every signal is simulated. The receiver is real: each message is built, buried in
+    noise and decoded by the Rust model running in this page. Turning distance into signal strength is a simple picture:
+    twice as far, a quarter of the power, set so that the edge falls inside the window.</p></details>
+</section>
 
-    <dl id="strip" aria-label="Fields of the message"></dl>
-    <p id="not-adsb" hidden>The downlink format is not 17 or 18, so this is not an ADS-B message.
-    Other formats can mix extra data into the parity, so a non-zero remainder may be normal.</p>
-  </section>
+<!-- 2. ONE MESSAGE -->
+<section id="message-page" role="tabpanel" aria-labelledby="tab-message" hidden>
+  <h2 class="page-title">One message, 112 bits</h2>
+  <p class="lead-in">This is everything an aircraft says in one go. Tap any bit to damage it, and see what the tower would do.</p>
+  <div class="ticket">
+    <div id="decision" class="stamp" role="status"><strong></strong><p></p></div>
+    <div class="bits" role="group" aria-label="Message bits. Arrow keys move, Space flips"></div>
+    <p id="about-bit" class="hint" aria-live="polite"></p>
+    <div class="buttons">
+      <button type="button" class="undo">Undo the damage</button>
+      <button type="button" class="sneaky">Damage it in a way the CRC misses</button>
+    </div>
+  </div>
+  <div class="ticket" id="contents">
+    <h3>What it says</h3>
+    <p id="headline"></p>
+    <p id="distrust" hidden>The tower would throw these bits away. They are shown so you can see how easily a wrong
+    value looks believable.</p>
+    <dl id="strip"></dl>
+    <p id="not-adsb" hidden>The downlink format is not 17 or 18, so this is not an ADS-B message. Other formats can mix
+    extra data into the parity, so a non-zero remainder may be normal.</p>
+    <details><summary>How each value is worked out</summary>
+      <div class="scroll" tabindex="0" role="group" aria-label="Table of the contents, may scroll sideways"><table>
+        <thead><tr><th scope="col">Bits</th><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Meaning</th></tr></thead>
+        <tbody id="working"></tbody></table></div>
+    </details>
+    <details id="other"><summary>Load another message</summary>
+      <p>Five published examples:</p>
+      <div class="buttons" id="samples">
+        <button type="button" data-hex="8D4840D6202CC371C32CE0576098">Callsign</button>
+        <button type="button" data-hex="8D406B902015A678D4D220AA4BDA">Another callsign</button>
+        <button type="button" data-hex="8D40621D58C382D690C8AC2863A7">Altitude</button>
+        <button type="button" data-hex="8D485020994409940838175B284F">Ground speed</button>
+        <button type="button" data-hex="8DA05F219B06B6AF189400CBC33F">Airspeed</button>
+      </div>
+      <form id="entry" novalidate>
+        <label for="hex">Or type one as 28 <button type="button" class="term" data-term="hex">hex digits</button></label>
+        <div class="row-input wide">
+          <input id="hex" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"
+                 aria-describedby="error" value="8D4840D6202CC371C32CE0576098">
+          <button type="submit">Load</button>
+        </div>
+        <p id="error" role="alert"></p>
+      </form>
+    </details>
+  </div>
+</section>
 
-  <section id="radio" aria-labelledby="h-radio">
-    <h2 id="h-radio">Radio</h2>
-    <p>Send the message through noise and see what the receiver makes of it. Each bit is one
-    microsecond: a pulse in the first half means 1, a pulse in the second half means 0.</p>
-    <label class="slider"><span id="snr-label"></span>
+<!-- 3. THE SIGNAL -->
+<section id="signal-page" role="tabpanel" aria-labelledby="tab-signal" hidden>
+  <h2 class="page-title">The signal</h2>
+  <p class="lead-in">Each bit lasts one microsecond. A <button type="button" class="term" data-term="pulse">pulse</button> in the first half
+  means 1, in the second half 0. Make the signal weaker and watch the pulses sink into the noise.</p>
+  <div class="ticket">
+    <label class="slider"><span>Signal strength: <b id="snr-label"></b> <button type="button" class="term" data-term="snr">over the noise</button></span>
       <input id="snr" type="range" min="0" max="20" step="1" value="7"></label>
-    <div class="buttons">
-      <button type="button" id="send" class="main">Send it</button>
-      <span class="hint">New noise every time.</span>
-    </div>
+    <button type="button" id="send" class="main">Send it again, with new noise</button>
     <p id="radio-result" role="status"></p>
-    <div id="wave-box" tabindex="0" role="group" aria-label="Received signal, scrolls sideways" hidden>
-      <canvas id="wave" role="img"></canvas>
-    </div>
-    <p class="key" id="wave-key" hidden><span><b class="k-pulse"></b> preamble pulses</span>
-      <span><b class="k-half"></b> half that decided the bit</span>
-      <span><b class="k-other"></b> everything else</span>
+    <div id="wave-box" tabindex="0" role="group" aria-label="Received signal, scrolls sideways"><canvas id="wave" role="img"></canvas></div>
+    <p class="key"><span><b class="k-pulse"></b> <button type="button" class="term" data-term="preamble">preamble</button></span>
+      <span><b class="k-half"></b> the half that decided a bit</span>
+      <span><b class="k-other"></b> the rest</span>
       <span><b class="k-wrong">1</b> wrong bit</span></p>
-    <div id="hardware" hidden>
-      <h3>Inside the hardware</h3>
-      <p>The circuit in <code>rtl/</code> takes one sample at a time. It sees a preamble when the blue
-      line rises above the grey one. Click the signal, or drag the slider, to see what its registers
-      hold after that sample.</p>
+    <details id="inside"><summary>Look inside the circuit, sample by sample</summary>
+      <p>The circuit takes in one <button type="button" class="term" data-term="sample">sample</button> at a time. It believes a message is
+      starting when the coral line, under the signal, rises above the grey one. Tap the picture or drag the slider to see
+      what its <button type="button" class="term" data-term="register">registers</button> hold at that moment.</p>
       <label class="slider"><span id="probe-label"></span><input id="probe" type="range" min="0" value="0"></label>
-      <dl id="registers"></dl>
       <p id="probe-note"></p>
-    </div>
-  </section>
+      <dl id="registers"></dl>
+    </details>
+  </div>
+</section>
 
-  <section aria-labelledby="h-bits">
-    <h2 id="h-bits">Bits</h2>
-    <p class="hint">Click a bit to flip it, as radio noise would. On a keyboard, use the arrow
-    keys to move and Space to flip.</p>
-    <div id="bits" role="group" aria-label="Message bits"></div>
-    <p id="about-bit" class="hint"></p>
+<!-- 4. THE CHECK -->
+<section id="division-page" role="tabpanel" aria-labelledby="tab-division" hidden>
+  <h2 class="page-title">The check</h2>
+  <p class="lead-in">The last 24 bits are a <button type="button" class="term" data-term="crc">CRC</button>. The tower divides
+  the whole message by a fixed number, using <button type="button" class="term" data-term="xor">XOR</button> in place of minus.
+  If anything is left over, a bit is wrong.</p>
+  <div class="ticket">
+    <fieldset class="modes"><legend class="sr">What to divide</legend>
+      <label><input type="radio" name="mode" value="tiny"> 7-bit warm-up</label>
+      <label><input type="radio" name="mode" value="real" checked> Real 112-bit message</label></fieldset>
+    <p id="tiny-intro" hidden>Four data bits, <b>1001</b>, then three parity bits, <b>110</b>. The generator is <b>1011</b>.
+    Small enough to do on paper.</p>
     <div class="buttons">
-      <button type="button" id="undo">Undo all flips</button>
-      <button type="button" id="sneaky">Damage it in a way the CRC misses</button>
-    </div>
-  </section>
-
-  <section aria-labelledby="h-division">
-    <h2 id="h-division">Long division</h2>
-    <div class="buttons">
-      <button type="button" id="play">Play</button>
+      <button type="button" id="play" class="main">Play</button>
       <button type="button" id="back">Step back</button>
       <button type="button" id="next">Step</button>
       <button type="button" id="start">To start</button>
       <button type="button" id="end">To end</button>
-      <label>Speed <select id="speed">
-        <option value="900">slow</option><option value="250" selected>medium</option><option value="60">fast</option>
-      </select></label>
+      <label>Speed <select id="speed"><option value="900">slow</option><option value="250" selected>medium</option><option value="60">fast</option></select></label>
     </div>
-    <label class="slider"><span id="step-label"></span>
-      <input id="step" type="range" min="0" value="0"></label>
+    <label class="slider"><span id="step-label"></span><input id="step" type="range" min="0" value="0"></label>
     <p id="explain"></p>
-
     <div id="tape" tabindex="0" role="group" aria-label="Division working, scrolls sideways">
-      <div class="row" id="row-position"></div>
-      <div class="row" id="row-before"></div>
-      <div class="row" id="row-generator"></div>
-      <div class="row" id="row-after"></div>
+      <div class="row" id="row-position"></div><div class="row" id="row-before"></div>
+      <div class="row" id="row-generator"></div><div class="row" id="row-after"></div>
     </div>
-    <p class="key"><span><b class="k-lead">1</b> leading bit</span>
-      <span><b class="k-changed">1</b> changed by the XOR</span>
+    <p class="key"><span><b class="k-lead">1</b> leading bit</span><span><b class="k-changed">1</b> changed by the XOR</span>
       <span><b class="k-rem">1</b> remainder so far</span></p>
+    <div id="verdict" class="stamp" role="status"><strong id="verdict-word"></strong> <span id="verdict-value"></span><p id="verdict-note"></p></div>
+    <details><summary>Damage the message first</summary>
+      <div class="bits" role="group" aria-label="Message bits. Arrow keys move, Space flips"></div>
+      <div class="buttons"><button type="button" class="undo">Undo the damage</button>
+        <button type="button" class="sneaky">Damage it in a way the CRC misses</button></div>
+    </details>
+  </div>
+</section>
 
-    <div id="verdict" role="status"><strong id="verdict-word"></strong>
-      <span id="verdict-value"></span><p id="verdict-note"></p></div>
-  </section>
+<!-- 5. HOW FAR? -->
+<section id="range-page" role="tabpanel" aria-labelledby="tab-range" hidden>
+  <h2 class="page-title">How weak can the signal be?</h2>
+  <p class="lead-in">Pick a strength, guess how many of 100 messages will arrive, then send them for real.</p>
+  <div class="ticket">
+    <div class="guessing">
+      <label>Signal strength <select id="odds-snr"></select></label>
+      <label class="slider"><span>My guess: <b id="guess-value"></b></span><input id="guess" type="range" min="0" max="100" value="50"></label>
+      <button type="button" id="run-one" class="main">Send 100 messages</button>
+    </div>
+    <p id="odds-result" role="status"></p>
+    <div id="chart-box" tabindex="0" role="group" aria-label="Chart, may scroll sideways"></div>
+    <p class="hint">The lines are recorded results, <span id="recorded-trials"></span> random messages for each point. Your runs are the open circles.</p>
+    <div class="buttons"><button type="button" id="run-all">Send 100 at every strength</button>
+      <button type="button" id="run-noise">Listen to 1 second of empty noise</button></div>
+  </div>
+</section>
 
-  <section id="contents" aria-labelledby="h-contents">
-    <h2 id="h-contents">What the message says</h2>
-    <p id="headline"></p>
-    <p id="distrust" hidden>A receiver would throw these bits away and not use any of this. It is
-    shown so you can see how easily a wrong value looks believable.</p>
-    <table>
-      <thead><tr><th scope="col">Bits</th><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Meaning</th></tr></thead>
-      <tbody id="working"></tbody>
-    </table>
-  </section>
-
-  <section aria-labelledby="h-agree">
-    <h2 id="h-agree">Does the hardware agree?</h2>
+<!-- 6. IS IT RIGHT? -->
+<section id="tested-page" role="tabpanel" aria-labelledby="tab-tested" hidden>
+  <h2 class="page-title">Is it right?</h2>
+  <p class="lead-in">This project has two receivers: the Rust one in this page, and a circuit written in SystemVerilog.
+  Both were given the same signals, and every answer was compared.</p>
+  <div class="ticket">
+    <h3>Rust against the circuit</h3>
     <p id="agree-summary"></p>
     <details><summary>All the comparisons</summary>
       <div class="scroll" tabindex="0" role="group" aria-label="Comparison table, may scroll sideways"><table>
         <thead><tr><th scope="col">Input</th><th scope="col">Samples</th><th scope="col">Starts</th>
           <th scope="col">Messages</th><th scope="col">Accepted</th><th scope="col">Same</th></tr></thead>
-        <tbody id="agree-rows"></tbody>
-      </table></div>
+        <tbody id="agree-rows"></tbody></table></div>
     </details>
-  </section>
-
-  <section aria-labelledby="h-odds">
-    <h2 id="h-odds">How weak can the signal be?</h2>
-    <p>The lines are recorded results, <span id="recorded-trials"></span> random messages for each
-    point. Run your own trials and see whether they land on the lines.</p>
-    <div class="buttons">
-      <label>Signal <select id="odds-snr"></select></label>
-      <button type="button" id="run-one">Run 100 messages</button>
-      <button type="button" id="run-all">Run 100 at every level</button>
-      <button type="button" id="run-noise">Listen to 1 second of empty noise</button>
-    </div>
-    <p id="odds-result" role="status"></p>
-    <div id="chart-box" tabindex="0" role="group" aria-label="Chart, may scroll sideways"></div>
-  </section>
+  </div>
+  <div class="ticket">
+    <h3>Break the circuit on purpose</h3>
+    <p>A test that cannot fail tells you nothing, so the circuit was damaged in ten small ways. Tap a fault to see
+    whether the comparison noticed.</p>
+    <div id="faults"></div>
+    <p id="fault-result" role="status"></p>
+  </div>
+  <div class="ticket">
+    <h3>What has not been done</h3>
+    <p>Nothing here is formally proved. No real radio was used, and the circuit has not run on a board. Overlapping
+    aircraft, reflections and drifting clocks are left out of the noise model, so real reception would be worse than the chart.</p>
+  </div>
+</section>
 </main>
 
 <footer>
-  <p>Formats, generator and example messages come from Junzi Sun,
-  <a href="https://mode-s.org/1090mhz/">The 1090 Megahertz Riddle</a>. For learning only, not for navigation.</p>
-  <p><a href="https://github.com/HiteshPranav267/adsb-decoder">Code, tests and notes on GitHub</a></p>
+  <p><a href="https://github.com/HiteshPranav267/adsb-decoder/blob/main/docs/ADSB_Decoder_Manual.pdf">The manual (PDF)</a>
+  <a href="https://github.com/HiteshPranav267/adsb-decoder">Code, tests and notes</a>
+  <button type="button" id="plan-show" class="quiet" hidden>Show the missions</button></p>
+  <p>Formats, generator and example messages come from Junzi Sun, <a href="https://mode-s.org/1090mhz/">The 1090 Megahertz Riddle</a>.
+  For learning only, not for navigation.</p>
 </footer>
+
+<button type="button" id="plan-toast" hidden>Mission done. See why it worked</button>
+<div id="note" role="dialog" aria-labelledby="note-title" hidden>
+  <h2 id="note-title"></h2><p id="note-text"></p><button type="button" id="note-close">Got it</button>
+</div>
+
 <script src="model.js"></script>
+<script src="sky.js"></script>
+<script src="guide.js"></script>
 <script src="page.js"></script>
 </body>
 </html>
