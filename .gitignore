@@ -3,3 +3,4 @@ target/
 ui/model.js
 # Verilator, sample files and synthesis output
 build/
+__pycache__/
